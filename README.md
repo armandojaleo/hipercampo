@@ -32,10 +32,10 @@ modeled on the hippocampus, with four ideas integrated into a cycle:
 
 > **New in 0.1.0b18** — an agent with hipercampo now answers from memory: 8–9/10
 > with the hook, 0 invented, against 0/10 before (real `claude -p` runs, see
-> [Across sessions](#across-sessions-end-to-end-measured)). **New viewer v0.9.22**:
-> it opens on this project's memories — download the `.vsix` from the
-> [release](https://github.com/armandojaleo/hipercampo/releases/tag/v0.1.0b18) and
-> `code --install-extension hipercampo-viewer-0.9.22.vsix`. After
+> [Across sessions](#across-sessions-end-to-end-measured)). **New viewer v0.9.22**
+> on the VS Code Marketplace (`armandojaleo.hipercampo-viewer`; VS Code updates it
+> on its own): it opens on this project's memories. The `.vsix` is also on the
+> [release](https://github.com/armandojaleo/hipercampo/releases/tag/v0.1.0b18). After
 > upgrading, run `hipercampo relink --all-namespaces` once — details in the
 > [CHANGELOG](docs/CHANGELOG.md).
 
