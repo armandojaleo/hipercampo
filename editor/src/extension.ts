@@ -268,6 +268,28 @@ function findLinkedTargets(): LinkedTarget[] {
   return out;
 }
 
+/** The namespace this workspace writes to, so the viewer can open filtered to it.
+ * Same precedence the agent sees: the hipercampo.namespace setting, then the
+ * HIPERCAMPO_NAMESPACE of a hipercampo MCP server configured for this folder, then
+ * the `proj-<dir>` convention of `slug_namespace` in support/mcpsetup.py. */
+export function projectNamespace(): string | undefined {
+  const fromSetting = (cfg().get<string>("namespace") || "").trim();
+  if (fromSetting) return fromSetting;
+  const ws = projectPath();
+  if (!ws) return undefined;
+  for (const t of findLinkedTargets()) {
+    try {
+      const data = JSON.parse(fs.readFileSync(t.file, "utf8"));
+      const env = data.mcpServers?.[t.server]?.env ?? data.projects?.[ws]?.mcpServers?.[t.server]?.env;
+      // The global ~/.claude.json top-level server is not specific to this folder.
+      const local = t.file === path.join(ws, ".mcp.json") || !!data.projects?.[ws]?.mcpServers?.[t.server];
+      if (local && env?.HIPERCAMPO_NAMESPACE) return String(env.HIPERCAMPO_NAMESPACE);
+    } catch { /* unreadable: try the next one */ }
+  }
+  const slug = path.basename(ws).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "project";
+  return `proj-${slug}`;
+}
+
 function readLinkedValue(target: LinkedTarget): string {
   try {
     const data = JSON.parse(fs.readFileSync(target.file, "utf8"));
@@ -512,7 +534,7 @@ class Controller {
     try {
       // One fetch: `graph` returns nodes, edges, and the .db PATH to watch.
       const { memories, edges, scope, db, paused } = await fetchGraph();
-      this.post({ type: "data", memories, edges, scope, paused });
+      this.post({ type: "data", memories, edges, scope, paused, home: projectNamespace() });
       // Opt-in state travels with every load: whether hipercampo is even acting
       // here is the first thing someone opening the viewer needs to know.
       this.post({ type: "project", data: await fetchProject() });

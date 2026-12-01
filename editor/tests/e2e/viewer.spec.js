@@ -1,6 +1,6 @@
 "use strict";
 
-const { test, expect, openViewer, SAMPLE } = require("./fixture");
+const { test, expect, openViewer, send, SAMPLE } = require("./fixture");
 
 test("renders, filters, sorts, and localizes the real webview", async ({ page }) => {
   const errors = await openViewer(page);
@@ -53,4 +53,27 @@ test("escapes memory content instead of executing stored markup", async ({ page 
   await expect(page.locator("#owned")).toHaveCount(0);
   expect(await page.evaluate(() => window.__xss || false)).toBe(false);
   expect(errors).toEqual([]);
+});
+
+test("opens on this project's context, and refreshes keep the user's choice", async ({ page }) => {
+  const mk = (id, namespace) => ({ ...SAMPLE.nodes[0], id, namespace, text: `${namespace} #${id}` });
+  const data = { home: "proj-here",
+    nodes: [mk(1, "proj-here"), mk(2, "proj-here"), mk(3, "proj-other"), mk(4, "proj-other"), mk(5, "proj-other")],
+    edges: [] };
+  const errors = await openViewer(page, { data });
+  await expect(page.locator("#view-list .card")).toHaveCount(2);
+  await expect(page.locator("#all")).not.toBeChecked();
+
+  // The user widens the view; a refresh must not snap it back.
+  await page.locator("#all").check();
+  await expect(page.locator("#view-list .card")).toHaveCount(5);
+  await send(page, { type: "data", memories: data.nodes, edges: [], scope: "", home: "proj-here" });
+  await expect(page.locator("#view-list .card")).toHaveCount(5);
+  expect(errors).toEqual([]);
+});
+
+test("a project with no memories of its own still opens on everything", async ({ page }) => {
+  const data = { ...SAMPLE, home: "proj-empty" };
+  await openViewer(page, { data });
+  await expect(page.locator("#view-list .card")).toHaveCount(16);
 });

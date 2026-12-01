@@ -222,6 +222,7 @@
   let SCOPE = "";
   let HITS = null;       // Recall/muse results; null means no agent search.
   let ACTIVE = null;     // Set of active namespace chips; null means all.
+  let FIRST_LOAD = true; // Only the first load picks the filter; refreshes keep the user's.
   let VIEW = "list";
   let PAUSED = false;    // "Don't remember" mode.
   let NBHD = false;      // Map neighborhood mode: selected node plus N hops.
@@ -1262,7 +1263,15 @@
     }
     if (msg.type === "data") {
       MEM = msg.memories || []; EDGES = msg.edges || []; SCOPE = msg.scope || "";
-      HITS = null; ACTIVE = null;
+      HITS = null;
+      // Open on THIS project's context, not on the whole shared memory: with many
+      // projects in one .db, "everything, newest first" is mostly someone else's.
+      // Only when that context actually has memories, so the screen never opens empty.
+      const nss = new Set(MEM.map((m) => m.namespace));
+      if (FIRST_LOAD) ACTIVE = (msg.home && nss.has(msg.home)) ? new Set([msg.home]) : null;
+      else if (ACTIVE && ![...ACTIVE].some((ns) => nss.has(ns))) ACTIVE = null;
+      FIRST_LOAD = false;
+      syncAll();
       PAUSED = !!msg.paused; renderPause();
       const w = $("weave"); if (w) w.disabled = false;   // Re-enable after weaving.
       renderChips();

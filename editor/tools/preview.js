@@ -121,7 +121,7 @@ function buildStandalone(lang, view, data, theme) {
   const css = fs.readFileSync(path.join(MEDIA, "viewer.css"), "utf8");
   const js = fs.readFileSync(path.join(MEDIA, "viewer.js"), "utf8");
   const scope = lang === "es" ? "todos los contextos" : "all contexts";
-  const dataMsg = { type: "data", memories: data.nodes, edges: data.edges, scope, paused: false };
+  const dataMsg = { type: "data", memories: data.nodes, edges: data.edges, scope, paused: false, home: data.home };
   const stub = "window.__vscodeMessages = []; window.acquireVsCodeApi = () => ({"
     + " postMessage(m){ window.__vscodeMessages.push(m); },"
     + " getState(){return null;}, setState(){} });";

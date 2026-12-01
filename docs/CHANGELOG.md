@@ -5,6 +5,18 @@ All notable changes to this project are documented here. Format loosely based on
 
 ## [Unreleased]
 
+### Fixed — viewer (extension v0.9.22)
+- **The list opened on every project's memories, not this one's.** The viewer fetches
+  all contexts and started with "all contexts" selected, so with many projects in one
+  database, "newest first" was mostly someone else's work. It now opens filtered to
+  the workspace's own context, resolved like the agent does: the `hipercampo.namespace`
+  setting, then `HIPERCAMPO_NAMESPACE` of a hipercampo server in this folder's
+  `.mcp.json` (or its entry in `~/.claude.json`), then the `proj-<dir>` convention.
+  If that context has no memories it still opens on everything, never on an empty
+  screen. A refresh also no longer resets the filter the user picked.
+  Two Playwright tests; the first was seen failing against the old `viewer.js`.
+  The namespace resolution in `extension.ts` has no test of its own yet.
+
 ## [0.1.0b17] — 2026-11-13
 
 ### Added — core
