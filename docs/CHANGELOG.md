@@ -72,6 +72,14 @@ All notable changes to this project are documented here. Format loosely based on
   are re-linked.
 
 ### Fixed
+- **dream proposed one memory cut in pieces as an "idea".** On a real memory 14
+  of 30 ideas in one context bridged two atoms (or consolidations of atoms) of the
+  same source through that very source. Skipped now by structure (both derive from
+  the bridge via atom/consolidation links) and by text (both are mostly the bridge's
+  own sentences, for when relink removed the derivation link): 14 → 0. Stated: the
+  remaining ideas on that memory are mostly obvious topical neighbours (two
+  checkpoints of the same day); whether dream's ideas are worth reading is not
+  measured, and needs a human judge.
 - **`muse` walked the navigation map as if it were association, and undid
   forgetting.** knn links are the map (every write links its 4 nearest, even at
   noise-level similarity); `neighbors()` did not filter them, so muse offered

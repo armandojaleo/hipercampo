@@ -21,6 +21,8 @@ import os
 import sqlite3
 import time
 
+import re
+
 import numpy as np
 from typing import Any
 
@@ -71,6 +73,19 @@ def _validate_text(text: str) -> str:
     if not text:
         raise ValueError("text cannot be empty")
     return text[:MAX_TEXT_LEN]
+
+
+
+def _is_piece(part: str, whole: str) -> bool:
+    """Is `part` mostly made of `whole`'s own sentences (an atom of it, or a
+    consolidation of its atoms)? Half its sentences found verbatim is enough."""
+    w = " ".join((whole or "").split())
+    pieces = [" ".join(p.split()) for p in re.split(r"\n|(?<=[.!?])\s+", part or "")]
+    pieces = [p.strip(" ·-*•\t") for p in pieces]
+    pieces = [p for p in pieces if len(p) > 12 and not p.startswith("[")]
+    if not pieces or len(w) <= len(" ".join((part or "").split())) // 2:
+        return False
+    return sum(p[:60] in w for p in pieces) / len(pieces) >= 0.5
 
 
 class Hipercampo:
@@ -1233,12 +1248,21 @@ class Hipercampo:
         diagnostic["graph_density"] = (round((2 * len(linked)) / (len(rows) * (len(rows) - 1)), 3)
                                        if len(rows) > 1 else 0.0)
 
+        # Pieces of one memory (its atoms, or consolidations of them) all hang
+        # from that memory: bridging two of them through it is the memory cut
+        # in pieces, not an idea. Seen on a real memory: 14 of 30 ideas.
+        derived = {frozenset((s, d)) for s, d in self.store.db.execute(
+            "SELECT src, dst FROM links WHERE type IN ('atom','consolidation')")}
+
         # pairs (a,b) with a common neighbor x, not yet linked to each other
         bridges_by_pair: dict[frozenset, int] = {}
         for x, ns in neigh.items():
             for i in range(len(ns)):
                 for j in range(i + 1, len(ns)):
                     pair = frozenset((ns[i], ns[j]))
+                    if (frozenset((x, ns[i])) in derived
+                            and frozenset((x, ns[j])) in derived):
+                        continue                          # siblings, not a wedge
                     if pair not in linked and pair not in bridges_by_pair:
                         bridges_by_pair[pair] = x
 
@@ -1295,6 +1319,13 @@ class Hipercampo:
             reason = "ok"
         diagnostic["reason"] = reason
 
+        # Second guard against pieces of one memory, by TEXT: relink may have
+        # removed the derivation link and an entity link (a shared commit
+        # hash) joins the piece to its source instead. Checked only on the
+        # ranked candidates, not on every open wedge.
+        scored = [t for t in scored
+                  if not (_is_piece(by_id[t[4]]["text"], by_id[t[6]]["text"])
+                          and _is_piece(by_id[t[5]]["text"], by_id[t[6]]["text"]))]
         bridges = []
         for _, s_ab, path, calibration, a, b, x in scored[:max_bridges]:
             bridges.append({

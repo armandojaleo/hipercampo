@@ -125,6 +125,59 @@ def test_dream_without_pairs_does_not_fail():
     _clean()
 
 
+
+def test_dream_does_not_bridge_two_pieces_of_the_same_memory():
+    # Seen on a real memory (2026-12-01): 14 of 30 dream ideas in one context
+    # were two atoms (or consolidations of atoms) of the SAME source, bridged
+    # through that very source. That is one memory cut in pieces, not an idea.
+    from hipercampo.core.encoder import encode_text
+    hc = _open()
+    src_text = ("Checkpoint: nav_real is now a CI quality gate. It enforces corpus "
+                "size and fidelity. It reports p95 latency and visited ratio.")
+    x = hc.store.add(src_text, encode_text(src_text), 1.0, 0.6, 0.6)
+    parts = []
+    for t in ("nav_real CI quality gate enforces corpus size and fidelity",
+              "nav_real CI quality gate reports p95 latency and visited ratio",
+              "nav_real CI quality gate runs with check and json output"):
+        a = hc.store.add(t, encode_text(t), 1.0, 0.6, 0.6)
+        hc.store.link(x, a, weight=0.9, type="atom")
+        parts.append(t)
+    for i in range(8):                       # dream needs a minimum of memories
+        t = f"unrelated note {i} about gardening pots and seeds number {i}"
+        hc.store.add(t, encode_text(t), 1.0, 0.6, 0.6)
+    hc.store.commit()
+    ideas = hc.dream(max_bridges=10, dry_run=True)["bridges"]
+    sib = [b for b in ideas if b["a"] in parts and b["b"] in parts]
+    assert not sib, sib
+    _clean()
+
+
+def test_dream_skips_pieces_even_when_the_derivation_link_is_gone():
+    # relink can remove a consolidation link below the noise floor, and an
+    # entity link (a shared commit hash) can join the piece to its source
+    # instead: 9 of 30 ideas on the real memory after the structural filter.
+    from hipercampo.core.encoder import encode_text
+    hc = _open()
+    src_text = ("Checkpoint commit 3186bdd: nav_real CI quality gate enforces corpus "
+                "size and fidelity. nav_real CI quality gate reports p95 latency and "
+                "visited ratio. nav_real CI quality gate runs with check and json output.")
+    x = hc.store.add(src_text, encode_text(src_text), 1.0, 0.6, 0.6)
+    parts = []
+    for t in ("nav_real CI quality gate enforces corpus size and fidelity.",
+              "nav_real CI quality gate reports p95 latency and visited ratio.",
+              "nav_real CI quality gate runs with check and json output."):
+        a = hc.store.add(t, encode_text(t), 1.0, 0.6, 0.6, kind="semantic")
+        hc.store.link(x, a, weight=0.9, type="entity")      # not a derivation type
+        parts.append(t)
+    for i in range(8):
+        t = f"unrelated note {i} about gardening pots and seeds number {i}"
+        hc.store.add(t, encode_text(t), 1.0, 0.6, 0.6)
+    hc.store.commit()
+    ideas = hc.dream(max_bridges=10, dry_run=True)["bridges"]
+    sib = [b for b in ideas if b["a"] in parts and b["b"] in parts]
+    assert not sib, sib
+    _clean()
+
 if __name__ == "__main__":
     fails = 0
     for name, fn in sorted(globals().items()):
