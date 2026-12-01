@@ -182,6 +182,26 @@ Honest reading:
   **0.17** (lexical) / **~0.10** (semantic) — still on par with embeddings, but not zero.
   Small, synthetic corpus: a signal, not proof at scale. See [ROADMAP.md](docs/ROADMAP.md).
 
+## Across sessions, end to end (measured)
+
+`python scripts/remembers.py` stores 20 project facts through the real MCP server,
+kills the process, starts a **fresh** one on the same file and asks again (N=20,
+facts written by us, a database that holds only them: a mechanism check, not a
+benchmark):
+
+| asked with… | hit@1 | false recall (N=10 unrelated) |
+|---|:---:|:---:|
+| the stored wording (control) | **1.00** | 0.00 |
+| a paraphrase, lexical mode | **0.05** | 0.00 |
+| a paraphrase, `HIPERCAMPO_SEMANTIC=1` | 0.40 | 0.00 |
+
+Persistence across processes works. **Paraphrased questions mostly come back
+empty**, and it is the abstention gate, not the ranking: with the gate off, the
+right fact is in the top 3 for 15 of 20 (lexical). The paraphrases' best scores
+(0.07–0.22) sit under the 0.19 floor, which was calibrated on queries that share
+vocabulary with the memory. Same lesson as LongMemEval: no single score floor
+separates "real answer" from "unrelated" here. Open problem, stated.
+
 ## Scale & latency (measured)
 
 | Corpus | Quality | p95 | Visited |

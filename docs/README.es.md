@@ -125,6 +125,27 @@ Lectura honesta:
   (semántico) — sigue a la par de embeddings, pero no es cero. Corpus pequeño y
   sintético: una señal, no una prueba a escala. Ver [ROADMAP.md](ROADMAP.md).
 
+## Entre sesiones, de punta a punta (medido)
+
+`python scripts/remembers.py` guarda 20 hechos de proyecto a través del servidor MCP
+real, mata el proceso, arranca uno **nuevo** sobre el mismo fichero y vuelve a
+preguntar (N=20, hechos escritos por nosotros, una base que solo los contiene: una
+comprobación del mecanismo, no un benchmark):
+
+| preguntado con… | hit@1 | falso recuerdo (N=10 ajenas) |
+|---|:---:|:---:|
+| la redacción guardada (control) | **1.00** | 0.00 |
+| una paráfrasis, modo léxico | **0.05** | 0.00 |
+| una paráfrasis, `HIPERCAMPO_SEMANTIC=1` | 0.40 | 0.00 |
+
+La persistencia entre procesos funciona. **Las preguntas parafraseadas vuelven casi
+siempre vacías**, y es la puerta de abstención, no el ranking: sin la puerta, el
+hecho correcto está en el top 3 en 15 de 20 (léxico). Las mejores puntuaciones de
+las paráfrasis (0.07–0.22) quedan bajo el suelo de 0.19, calibrado con preguntas que
+comparten vocabulario con el recuerdo. La misma lección que LongMemEval: ningún
+suelo escalar separa aquí "respuesta real" de "no relacionado". Problema abierto,
+dicho.
+
 ## Escala y latencia (medido)
 
 | Corpus | Calidad | p95 | Visitado |
