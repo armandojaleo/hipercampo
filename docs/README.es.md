@@ -158,8 +158,12 @@ N=10 por celda:
 |---|:---:|:---:|---:|
 | sin memoria | 0/10 | 1/10 | 73k / 77k |
 | solo servidor MCP, antes | 0/10 | 1/10 | 64k / 102k |
-| solo servidor MCP, ahora | **7/10** | 1/10 | 117k / 110k |
-| MCP + hook (instalación real de Claude Code), ahora | **9/10** | **0/10** | 61k / 138k |
+| solo servidor MCP, ahora (dos ejecuciones) | **7/10, 5/10** | 1/10, 1/10 | 117k / 110k |
+| MCP + hook (instalación real de Claude Code), ahora (dos ejecuciones) | **9/10, 8/10** | **0/10, 0/10** | 61–71k / 127–138k |
+
+Dos ejecuciones del mismo código con horas de diferencia se movieron hasta 2 de 10:
+es la varianza propia del modelo con N=10, así que hay que leerlas como rangos, no
+como puntos.
 
 La primera ejecución dio 0/10 en todos los brazos: el modelo nunca llamaba a la
 herramienta por iniciativa propia, y el hook callaba ante las paráfrasis. Dos

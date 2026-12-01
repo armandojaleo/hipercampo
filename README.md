@@ -213,8 +213,11 @@ system prompt, which never mentions memory. Haiku 4.5, N=10 per cell:
 |---|:---:|:---:|---:|
 | no memory | 0/10 | 1/10 | 73k / 77k |
 | MCP server only, before | 0/10 | 1/10 | 64k / 102k |
-| MCP server only, now | **7/10** | 1/10 | 117k / 110k |
-| MCP + hook (a real Claude Code install), now | **9/10** | **0/10** | 61k / 138k |
+| MCP server only, now (two runs) | **7/10, 5/10** | 1/10, 1/10 | 117k / 110k |
+| MCP + hook (a real Claude Code install), now (two runs) | **9/10, 8/10** | **0/10, 0/10** | 61–71k / 127–138k |
+
+Two runs of the same code a few hours apart moved by up to 2 of 10: that is the
+model's own variance at N=10, so read these as ranges, not points.
 
 The first run read 0/10 in every arm: the model never called the tool on its own,
 and the hook stayed silent on paraphrases. Two changes, each measured on its own:
