@@ -169,7 +169,11 @@ los juzga — brazo con hook 0 → 7/10, y rechazó los 10 candidatos débiles e
 preguntas sin respuesta; **(2)** las instrucciones MCP del servidor dicen que una
 pregunta sobre el proyecto va a `hc_recall` antes de responder — brazo solo MCP
 0 → 7/10, que es lo que reciben los clientes sin hooks (Codex y otros); los dos
-juntos, 9/10. **El coste, dicho:** el modelo ahora llama a la herramienta y da más
+juntos, 9/10. **El mismo arnés con Sonnet 5** (`--model sonnet`, N=10): sin memoria
+0/10, solo MCP 8/10, MCP + hook 9/10, nada inventado en ningún brazo; el brazo con
+hook leyó 62k tokens por pregunta respondida frente a 79k sin memoria. La única
+pregunta que fallan todos, "how do users log in?" frente a "Auth uses magic links",
+no comparte palabras: un límite del modo léxico. **El coste, dicho:** el modelo ahora llama a la herramienta y da más
 turnos, así que los tokens por ejecución subieron, sobre todo en preguntas que la
 memoria no puede responder. N pequeño, hechos escritos por nosotros, un modelo;
 respuestas puntuadas por palabra completa y un detector de "no lo sé", con las

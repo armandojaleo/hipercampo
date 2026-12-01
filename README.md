@@ -223,7 +223,11 @@ and the hook stayed silent on paraphrases. Two changes, each measured on its own
 weak candidates on unanswerable questions rejected; **(2)** the server's MCP
 instructions say a question about the project goes to `hc_recall` before answering
 — MCP-only arm 0 → 7/10, which is what clients without hooks (Codex, others) get;
-both together, 9/10. **The cost, stated:** the model now calls the tool and takes
+both together, 9/10. **Same harness on Sonnet 5** (`--model sonnet`, N=10): no
+memory 0/10, MCP only 8/10, MCP + hook 9/10, nothing invented in any arm; the hook
+arm read 62k tokens per answered question against 79k without memory. The one
+question every arm misses, "how do users log in?" against "Auth uses magic links",
+shares no words with it: a lexical-mode limit. **The cost, stated:** the model now calls the tool and takes
 more turns, so tokens per run went up, most on questions memory cannot answer.
 Small N, facts written by us, one model; answers scored by whole-word match and a
 decline detector, raw answers in the JSON.
