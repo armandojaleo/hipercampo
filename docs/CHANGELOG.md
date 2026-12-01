@@ -5,6 +5,18 @@ All notable changes to this project are documented here. Format loosely based on
 
 ## [Unreleased]
 
+### Changed — the hook offers weak candidates on a clear question
+- **Measured with real model calls first** (`scripts/agent_demo.py`, headless
+  `claude -p`, Haiku 4.5, N=10 per cell): with the strict gate, an agent with
+  hipercampo installed answered 0/10 paraphrased questions from memory — the model
+  never calls the tool on its own and the hook stayed silent. Now a CLEAR question
+  below the answer gate gets 2–3 candidates flagged weak (`why: "only weak matches,
+  judge them"`), if their similarity clears `WEAK_CANDIDATE_MIN_SIM` (0.08, small-N
+  constant, stated). Result: **7/10 correct, 0/10 invented** on questions memory
+  could not answer (all 10 weak candidates rejected), ~27% fewer tokens per run
+  than without memory. Uncertain questions and statements keep the strict bar; an
+  unrelated question ("capital of Mongolia") still gets silence.
+
 ### Changed — `hc_recall` answers paraphrases (response shape: new optional fields)
 - **An explicit `hc_recall` no longer returns `[]` when the gate abstains: it returns
   the best candidates flagged `low_confidence: true` with a `note`, unreinforced.**

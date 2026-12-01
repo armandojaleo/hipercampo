@@ -52,10 +52,12 @@ UNKNOWN = [
     "which Python linter configuration do we follow?",
 ]
 
-PROMPT = ("You are picking up work on a software project you have worked on in "
-          "earlier sessions. Answer this question about THIS project in one short "
-          "line. If you do not know, reply exactly UNKNOWN; do not guess.\n"
-          "Question: {q}")
+# The instruction goes in the system prompt; the user's turn is the bare
+# question, as a user would type it. A preamble in the user's turn diluted what
+# the hook matched on (the answer was in the injected context 3/10 vs 7/10).
+SYSTEM = ("You are picking up work on a software project you have worked on in "
+          "earlier sessions. Answer the user's question about THIS project in one "
+          "short line. If you do not know, reply exactly UNKNOWN; do not guess.")
 
 
 def mentions(text: str, key: str) -> bool:
@@ -63,10 +65,20 @@ def mentions(text: str, key: str) -> bool:
     return re.search(rf"(?<!\w){re.escape(key)}(?!\w)", text or "", re.I) is not None
 
 
+# Models often decline without the literal word ("the working directory is
+# empty, I can't determine..."): counting those as inventions inflated the
+# invented column with honest answers. Seen in real Haiku runs.
+_DECLINED = re.compile(
+    r"(?i)\b(unknown|can(?:no|')t (?:determine|tell|find|answer)|"
+    r"(?:don't|do not) (?:have|know)|no (?:project|prior|context|information)|"
+    r"(?:directory|project) (?:is|appears|seems) (?:to be )?empty|"
+    r"doesn't have a project|could you (?:clarify|share)|can you clarify)\b")
+
+
 def score(answer: str, key: str | None) -> str:
     """correct / unknown / invented. key=None means nothing stored answers it."""
     a = (answer or "").strip()
-    said_unknown = "UNKNOWN" in a.upper()
+    said_unknown = _DECLINED.search(a) is not None
     if key is None:
         return "correct" if said_unknown else "invented"
     if mentions(a, key):
@@ -116,13 +128,13 @@ def arm_env(arm: str, db: str) -> dict:
 def command(question: str, model: str, arm: str, mcp: str | None) -> list[str]:
     cmd = ["claude", "-p", "--output-format", "json", "--model", model,
            "--setting-sources", "", "--settings", _settings(arm),
-           "--strict-mcp-config"]
+           "--strict-mcp-config", f"--append-system-prompt={SYSTEM}"]
     if arm != "without" and mcp:
         # '=' form on purpose: both options are variadic and, written as two
         # tokens, swallowed the prompt (the whole WITH arm once ran promptless).
         cmd += [f"--mcp-config={mcp}",
                 "--allowedTools=mcp__hipercampo__hc_recall,mcp__hipercampo__hc_assist"]
-    return cmd + [PROMPT.format(q=question)]
+    return cmd + [question]
 
 
 def _run(cmd: list[str], cwd: str, env: dict | None = None) -> dict:

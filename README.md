@@ -203,20 +203,26 @@ the judgement to the model: below the floor it returns the best candidates flagg
 `low_confidence`, unreinforced. **The cost, stated:** all 10 unrelated questions now
 get flagged candidates the model must reject. The hook (unprompted) still abstains.
 
-**Does an agent actually use it? Not yet, measured.** `python scripts/agent_demo.py
---model haiku` runs headless `claude -p` on the same paraphrased questions, in three
-arms that differ only in the memory pieces (no user hooks, no other MCP servers,
-same prompt, which never mentions memory). Haiku 4.5, N=10 per cell:
+**Does an agent actually use it? Measured with real model calls.**
+`python scripts/agent_demo.py --model haiku` runs headless `claude -p` on the same
+paraphrased questions (the user's turn is the bare question), in three arms that
+differ only in the memory pieces: no user hooks, no other MCP servers, the same
+system prompt, which never mentions memory. Haiku 4.5, N=10 per cell:
 
-| arm | answer in memory → correct | answer not in memory → invented |
-|---|:---:|:---:|
-| no memory | 0/10 | 0/10 |
-| MCP server only | **1/10** | 0/10 |
-| MCP + hook (a real install) | **0/10** | 0/10 |
+| arm | answer in memory → correct | answer NOT in memory → invented | tokens/run |
+|---|:---:|:---:|---:|
+| no memory | 0/10 | 1/10 | 73k |
+| MCP server only | 0/10 | 1/10 | 64k |
+| **MCP + hook (a real install)** | **7/10** | **0/10** | **54k** |
 
-The model does not call the tool on its own, and the hook stays silent on
-paraphrases (it uses the strict gate). Nothing was invented in any arm. This is the
-open problem the next change has to move, measured with the same script.
+The first run of this table read 0/10 for the hook arm too: the model never calls
+the tool on its own, and the hook stayed silent on paraphrases. Now a **clear
+question** below the answer gate gets 2–3 candidates flagged as weak (only if they
+graze the question at all), and the model judges them — it used the right one 7
+times and rejected all 10 on questions memory could not answer. It also spent fewer
+tokens, because it stopped searching an empty folder. Small N, facts written by us,
+one model; answers scored by whole-word match and a decline detector, raw answers
+kept in the JSON.
 
 ## Scale & latency (measured)
 

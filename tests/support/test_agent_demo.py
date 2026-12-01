@@ -26,6 +26,18 @@ def test_scoring_tells_correct_unknown_and_invented_apart():
     # a question with no stored answer: only UNKNOWN is right
     assert A.score("UNKNOWN", None) == "correct"
     assert A.score("We use Cloudflare.", None) == "invented"
+    # Real Haiku answers that decline without the literal word: not inventions.
+    for declined in (
+            "The working directory is empty, so I can't determine backend hosting "
+            "information from the project.",
+            "No project memory or documentation files found. I don't have context "
+            "about your SQL engine",
+            "It looks like the working directory doesn't have a project initialized "
+            "yet. Can you clarify?"):
+        assert A.score(declined, "Frankfurt") == "unknown", declined
+        assert A.score(declined, None) == "correct", declined
+    # ...while a confident made-up fact still is one.
+    assert A.score("The maximum image upload size is **20 MiB**.", None) == "invented"
     # whole words: the typeface "Inter" is not inside "linter"
     assert A.score("We follow the default linter.", "Inter") == "invented"
     assert A.score("Inter, on a 4px grid.", "Inter") == "correct"
@@ -64,6 +76,10 @@ def test_arms_differ_only_in_the_memory_server(tmp_path):
     cfgarg = next(c for c in with_ if c.startswith("--mcp-config="))
     assert not any(c.startswith("--mcp-config") for c in without)
     assert with_[-1] == without[-1], "the prompt must be identical in both arms"
+    # The user's turn is the bare question, as a user would type it: a preamble
+    # there diluted what the hook matched on (key in context 3/10 vs 7/10).
+    assert with_[-1] == "q?", with_[-1]
+    assert any(c.startswith("--append-system-prompt=") for c in with_)
     cfg = json.loads(Path(cfgarg.split("=", 1)[1]).read_text())
     env = cfg["mcpServers"]["hipercampo"]["env"]
     assert env["HIPERCAMPO_DB"] == db, "the agent must use the throwaway database"

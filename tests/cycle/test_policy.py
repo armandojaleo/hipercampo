@@ -44,6 +44,26 @@ def test_question_triggers_recall():
     _clean()
 
 
+def test_paraphrased_question_offers_weak_candidates_flagged():
+    # Measured with scripts/agent_demo.py (Haiku, N=10): with the strict gate the
+    # hook stayed silent on paraphrases and the agent answered 0/10 from memory.
+    # A CLEAR question now gets the best candidates, flagged, for the model to judge.
+    hc = _open(); _sembrar(hc)
+    r = hc.assist("¿en qué ciudad corre nuestro backend?")
+    assert r["action"] == "recall", r
+    assert all(h.get("low_confidence") for h in r["result"]), r
+    assert "weak" in r["why"], "the why must say these are only weak matches"
+    _clean()
+
+
+def test_uncertain_question_does_not_get_weak_candidates():
+    # Only a CLEAR question earns weak candidates; a maybe-question keeps the bar.
+    hc = _open(); _sembrar(hc)
+    r = hc.assist("cuéntame algo de Reikiavik y el pan de centeno")
+    assert not any(h.get("low_confidence") for h in r.get("result") or []), r
+    _clean()
+
+
 def test_irrelevant_input_causes_abstention():
     hc = _open(); _sembrar(hc)
     r = hc.assist("mañana llueve en Reikiavik y compraré pan de centeno")

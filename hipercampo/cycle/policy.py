@@ -46,6 +46,14 @@ VOLUNTEER_MIN_SCORE = 0.10
 # and getting it wrong costs hundreds of tokens of the user's window.
 VOLUNTEER_MIN_SIM = 0.18
 
+# A CLEAR question below the answer gate still gets the best candidates,
+# flagged weak — but only if they graze the question at all. Measured on the
+# remembers.py corpus (lexical, N=20 + 10 unrelated): paraphrases' best sim
+# 0.07-0.22, unrelated questions' 0.046-0.132. At 0.08 six of ten unrelated
+# questions stay silent and two of twenty paraphrases are lost. A small-N
+# constant, stated as such; the agent demo is what judges it.
+WEAK_CANDIDATE_MIN_SIM = 0.08
+
 # Detecting a question has TWO levels of certainty, and the difference
 # matters because the "question" branch injects context without requiring
 # high relevance.
@@ -120,13 +128,24 @@ def _decide(hc, message: str, k: int = 3, max_scan: int | None = None,
     # 2) asking about something? -> recall
     certainty = _is_question(msg)
     if certainty:
-        hits = hc.recall(msg, k=k, max_scan=max_scan, nav=nav)
+        # A CLEAR question is asked: below the gate, the best candidates come
+        # back flagged and the model judges them. Measured (agent_demo.py,
+        # Haiku, N=10): with the strict gate the hook stayed silent on
+        # paraphrases and the agent answered 0/10 from memory. A maybe-question
+        # keeps the strict gate and the speak-up bar.
+        hits = hc.recall(msg, k=k, max_scan=max_scan, nav=nav,
+                         on_abstain="candidates" if certainty == "clear" else "empty")
         if certainty == "uncertain":              # might not be a question:
             hits = [h for h in hits              # held to the speak-up bar
                     if h.get("sim", 0.0) >= VOLUNTEER_MIN_SIM]   # even unprompted
+        hits = [h for h in hits if not h.get("low_confidence")
+                or h.get("sim", 0.0) >= WEAK_CANDIDATE_MIN_SIM]
         if hits:
+            weak = all(h.get("low_confidence") for h in hits)
             return {"action": "recall",
-                    "why": ("it's a question and there's relevant memory" if certainty == "clear"
+                    "why": ("it's a question; only weak matches, judge them" if weak
+                            else "it's a question and there's relevant memory"
+                            if certainty == "clear"
                             else "might be a question and the memory clearly fits"),
                     "result": hits}
         return {"action": "nothing",
