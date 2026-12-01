@@ -139,6 +139,17 @@ def test_a_shared_rare_name_links_two_memories_and_muse_follows_it():
     _clean()
 
 
+def test_a_capital_after_a_list_bullet_is_a_sentence_start():
+    # Seen on a real memory: "[grouped x2] - Aplicado también..." made
+    # "aplicado" an entity, because "- " was not read as a sentence start.
+    from hipercampo.core.entities import entities
+    for t in ("[grouped x2] - Aplicado también a los nodos",
+              "· No push/tag performed.", "• Measured on CI", "* Edit failed",
+              "1) Review the plan"):
+        assert not entities(t) - {"x2", "ci"}, (t, entities(t))   # CI is a real one
+    assert entities("- the commit a8d42a4 was pushed") == {"a8d42a4"}
+
+
 def test_common_words_do_not_make_entity_links():
     hc = _open()
     hc.remember("The billing service sends a report every day.", 0.6)

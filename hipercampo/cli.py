@@ -717,6 +717,39 @@ def cmd_reindex(args) -> int:
     return 0
 
 
+def cmd_relink(args) -> int:
+    """Rebuild the association graph against each context's measured noise
+    floor (see Hipercampo.relink). Reports only, unless --apply; --apply backs
+    the file up first and says where."""
+    from .support.config import db_path
+    from .cycle.memory import Hipercampo
+    apply = bool(getattr(args, "apply", False))
+    nss = _contexts() if getattr(args, "all_namespaces", False) else [_ns(args)]
+    out: dict = {"dry_run": not apply, "contexts": []}
+    if apply:
+        from .storage.backup import backup
+        out["backup"] = backup()
+    for ns in nss:
+        hc = Hipercampo(db_path(), namespace=ns)
+        try:
+            out["contexts"].append(hc.relink(dry_run=not apply))
+        finally:
+            hc.close()
+    if getattr(args, "json", False):
+        print(json.dumps(out, ensure_ascii=False))
+        return 0
+    print(("APPLIED" if apply else "DRY RUN (nothing changed; --apply to write)")
+          + (f" - backup: {out['backup']}" if apply else ""))
+    for r in out["contexts"]:
+        rem, kept = sum(r["removed"].values()), sum(r["kept"].values())
+        noise = (f"noise p99 {r['noise_p99']:.3f}" if r["noise_p99"] is not None
+                 else "too few to measure noise")
+        print(f"  {r['namespace']:28} {r['memories']:5} memories  {noise}  "
+              f"threshold {r['threshold']:.3f}  links removed {rem}/{rem + kept}"
+              f"  entity links added {r['added_entity']}")
+    return 0
+
+
 def cmd_reclassify(args) -> int:
     """Moves OWN memories to another context (owner curation). Writes:
     only the source context; doesn't touch linked or unrelated ones.
@@ -1081,6 +1114,7 @@ _COMMANDS = {
     "doctor": cmd_doctor, "hook": cmd_hook, "identity": cmd_identity,
     "servers": cmd_servers, "restart": cmd_restart, "facts": cmd_facts,
     "reindex": cmd_reindex, "budget": cmd_budget, "reclassify": cmd_reclassify,
+    "relink": cmd_relink,
     "dream": cmd_dream, "list": cmd_list, "graph": cmd_graph, "status": cmd_status,
     "tokens": cmd_tokens, "pause": cmd_pause, "resume": cmd_pause,
     "dormant": cmd_dormant, "purge": cmd_purge, "log": cmd_log,
@@ -1162,6 +1196,12 @@ def main(argv=None) -> int:
     ri.add_argument("--namespace", help="context (defaults to the environment's)")
     ri.add_argument("--all-namespaces", action="store_true",
                     help="weave EACH context on its own (without crossing them)")
+    rl = sub.add_parser("relink", help="drop noise-level associations, add entity links "
+                        "(reports only unless --apply)")
+    rl.add_argument("--apply", action="store_true", help="write the changes (backs up first)")
+    rl.add_argument("--json", action="store_true", help="JSON output")
+    rl.add_argument("--namespace", help="context (defaults to the environment's)")
+    rl.add_argument("--all-namespaces", action="store_true", help="each context on its own")
     rc = sub.add_parser("reclassify", help="move OWN memories to another context (curation)")
     rc.add_argument("--ids", required=True, help="comma-separated ids")
     rc.add_argument("--to", required=True, help="destination context")

@@ -42,6 +42,20 @@ All notable changes to this project are documented here. Format loosely based on
   tiktoken: ~33k tokens per 30 turns of hipercampo's own overhead (the README said
   26k and read as a saving on the session; it is not).
 
+### Added — `hipercampo relink`: rebuild associations above the measured noise
+- Measured on a real memory (1404 memories, 9 contexts): random pairs reach
+  similarity p99 0.62–0.66 per context, above the fixed `LINK_SIMILARITY` 0.58, so
+  most lexical links were indistinguishable from noise (61% below the random p99),
+  and 42% of the consolidation links (inherited from the knn map) sat below even
+  0.58. `relink` samples each context's noise floor, removes lexical and
+  consolidation links below max(0.58, p99), adds the entity links older memories
+  never got, and stores the threshold so new writes link above it too. It never
+  touches memories, the knn map, atom links or dream proposals. **Reports only**;
+  `--apply` backs the file up first. Dry run on that memory: ~8.7k of ~12k links
+  removed, ~1.1k entity links added. Stated: in the 0.59–0.62 band some removed
+  pairs ARE related (lexical similarity cannot tell them apart there); recall does
+  not walk the graph by default, so this affects muse, dream and consolidation.
+
 ### Added — two memories sharing a rare name are associated
 - Short facts that share only a proper name or an identifier ("dashboard named
   Atlas" / "Atlas is refreshed every Monday") sat far below the similarity

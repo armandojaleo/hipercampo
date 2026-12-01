@@ -101,6 +101,8 @@ LINK_SIMILARITY = 0.58           # create an association between memories this s
 # ENTITY_MAX_DF other memories is no longer rare and links nothing.
 ENTITY_LINK_WEIGHT = 0.9
 ENTITY_MAX_DF = 3
+# relink measures a context's noise floor only with enough memories to sample.
+RELINK_MIN_MEMORIES = 30
 NAV_WRITE_NEIGHBORS = 4           # incremental knn per write (map, not evidence)
 NAV_WRITE_MIN_MEMORIES = 6        # before this, don't close small creative wedges
 CONSOLIDATE_SIMILARITY = 0.60    # fuse episodes this similar

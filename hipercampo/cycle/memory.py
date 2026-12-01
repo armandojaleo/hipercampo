@@ -22,6 +22,7 @@ import sqlite3
 import time
 
 import numpy as np
+from typing import Any
 
 from ..support import audit, budget, config
 from ..core.atomize import atomize
@@ -37,7 +38,7 @@ from .tuning import (
     NOVELTY_WRITE_THRESHOLD, SUPERSEDE_HINT_SIMILARITY, SUPERSEDED_RECALL_PENALTY,
     MIN_RECALL_SCORE, ANSWER_MIN_SCORE, RECALL_Z, ANSWER_MIN_SCORE_SEM, RECALL_Z_SEM,
     NOISE_MIN_N, GATE_ENABLED, REINFORCE_MIN_SCORE, UPDATE_MIN_SIMILARITY,
-    LINK_SIMILARITY, ENTITY_LINK_WEIGHT, ENTITY_MAX_DF,
+    LINK_SIMILARITY, ENTITY_LINK_WEIGHT, ENTITY_MAX_DF, RELINK_MIN_MEMORIES,
     NAV_WRITE_NEIGHBORS, NAV_WRITE_MIN_MEMORIES, CONSOLIDATE_SIMILARITY,
     DECAY_HALF_LIFE_DAYS, FORGET_STRENGTH_FLOOR, RETENTION_FLOOR, UTILITY_CAP,
     DREAM_LOW, DREAM_HIGH, DREAM_IDEAL, MIN_MUSE_GAIN, MUSE_DORMANT_FLOOR,
@@ -386,8 +387,15 @@ class Hipercampo:
                 self.store.delete([evicted])
             mem_id = self.store.add(text, hv, max(novelty, surprise), importance, confidence)
             n_links = 0
+            # The context's measured noise floor (stored by relink), never below
+            # the fixed threshold: on a real memory 0.58 sat under random pairs' p99.
+            try:
+                link_min = max(LINK_SIMILARITY,
+                               float(self.store.get_meta("link_threshold", LINK_SIMILARITY)))
+            except (TypeError, ValueError):
+                link_min = LINK_SIMILARITY
             for i, row in enumerate(actives):         # associations (sims already computed)
-                if row["id"] != evicted and sims_act[i] >= LINK_SIMILARITY:
+                if row["id"] != evicted and sims_act[i] >= link_min:
                     self.store.link(mem_id, row["id"], weight=float(sims_act[i]),
                                     type="lexical")
                     n_links += 1
@@ -1010,6 +1018,98 @@ class Hipercampo:
                 self.store.link(mem_id, rid, weight=ENTITY_LINK_WEIGHT, type="entity")
                 n += 1
         return n
+
+    @resilient
+    def relink(self, dry_run: bool = True, sample: int = 4000) -> dict:
+        """Rebuild the association graph of THIS context against its own
+        measured noise floor.
+
+        Measured on a real memory (1404 memories, 2026-12-01): random pairs
+        reach similarity p99 0.602, above the fixed LINK_SIMILARITY 0.58, so
+        61% of the lexical links were indistinguishable from noise and 42% of
+        the consolidation links (inherited from the knn map) sat below even
+        0.58. relink:
+          - samples random pairs to measure the noise floor (p99);
+          - removes lexical and consolidation links below max(0.58, p99);
+          - adds entity links (core/entities.py) the memories never got;
+          - stores the threshold so new writes link above it too.
+        It never touches memories, the knn map, atom links or dream proposals.
+        dry_run=True (the default) only reports."""
+        import random
+        ns = self.store.namespace
+        rows = [r for r in self.store.all(only_active=False, own_only=True,
+                                          include_dormant=True) if not r["superseded"]]
+        n = len(rows)
+        pos = {r["id"]: i for i, r in enumerate(rows)}
+        rep: dict[str, Any] = {"namespace": ns, "memories": n, "dry_run": dry_run,
+                               "noise_p50": None, "noise_p99": None,
+                               "threshold": LINK_SIMILARITY,
+                               "removed": {}, "kept": {}, "added_entity": 0}
+        if not rows:
+            return rep
+        mat = self.store.matrix(rows)
+        if n >= RELINK_MIN_MEMORIES:
+            rng = random.Random(0)                       # reproducible report
+            m = min(sample, n * (n - 1) // 2)
+            ia, ib = zip(*(rng.sample(range(n), 2) for _ in range(m)), strict=True)
+            noise = similarity_pairs(mat, ia, ib)
+            rep["noise_p50"] = round(float(np.percentile(noise, 50)), 4)
+            rep["noise_p99"] = round(float(np.percentile(noise, 99)), 4)
+            rep["threshold"] = max(LINK_SIMILARITY, rep["noise_p99"])
+        threshold = rep["threshold"]
+
+        links = self.store.db.execute(
+            "SELECT rowid, src, dst, type FROM links WHERE namespace=? "
+            "AND status='confirmed' AND type IN ('lexical','consolidation')",
+            (ns,)).fetchall()
+        both = [(rid, s, d, t) for rid, s, d, t in links if s in pos and d in pos]
+        drop = []
+        if both:
+            sims = similarity_pairs(mat, [pos[s] for _, s, _, _ in both],
+                                    [pos[d] for _, _, d, _ in both])
+            for (rid, _s, _d, t), v in zip(both, sims, strict=True):
+                bucket = "removed" if v < threshold else "kept"
+                rep[bucket][t] = rep[bucket].get(t, 0) + 1
+                if v < threshold:
+                    drop.append(rid)
+
+        # entity links the memories never got (they predate core/entities.py)
+        toks = [words(r["text"]) for r in rows]
+        ents = [entities(r["text"]) for r in rows]
+        index: dict[str, list[int]] = {}
+        for i, ws in enumerate(toks):
+            for t in ws:
+                index.setdefault(t, []).append(i)
+        have = {frozenset((s, d)) for s, d in self.store.db.execute(
+            "SELECT src, dst FROM links WHERE namespace=? AND type='entity'", (ns,))}
+        pairs = set()
+        for t, idx in index.items():
+            if len(idx) < 2 or len(idx) > ENTITY_MAX_DF + 1:
+                continue                                  # unique, or not rare
+            for x in range(len(idx)):
+                for y in range(x + 1, len(idx)):
+                    i, j = idx[x], idx[y]
+                    if t in ents[i] or t in ents[j]:
+                        pair = frozenset((rows[i]["id"], rows[j]["id"]))
+                        if pair not in have:
+                            pairs.add(pair)
+        rep["added_entity"] = len(pairs)
+
+        if not dry_run:
+            with self.store.transaction():
+                self.store.db.executemany("DELETE FROM links WHERE rowid=?",
+                                          [(r,) for r in drop])
+                for pair in pairs:
+                    s, d = sorted(pair)
+                    self.store.link(s, d, weight=ENTITY_LINK_WEIGHT, type="entity")
+                self.store.db.execute(
+                    "INSERT INTO meta(namespace,key,value) VALUES(?,?,?) "
+                    "ON CONFLICT(namespace,key) DO UPDATE SET value=excluded.value",
+                    (ns, "link_threshold", str(threshold)))
+        audit.log("relink", "dry run" if dry_run else "applied",
+                  threshold=round(threshold, 4), removed=sum(rep["removed"].values()),
+                  added_entity=rep["added_entity"])
+        return rep
 
     # 5 · INSPIRING RECALL --------------------------------------------------
     @resilient

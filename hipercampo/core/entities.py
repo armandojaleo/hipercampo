@@ -20,7 +20,9 @@ import re
 
 _TOKEN = re.compile(r"[#@]?\w(?:[\w#\-./]*\w)?")
 _IDENT = re.compile(r"(?=.*[A-Za-z])(?=.*(?:\d|[#_\-.]))")
-_SENTENCE_END = re.compile(r"[.!?:;]\s*$")
+# A sentence also starts after a list bullet or a closing bracket: real notes
+# are full of "- Applied...", "· No push", "[grouped x2] - Measured..." (seen).
+_SENTENCE_END = re.compile(r"(?:[.!?:;]|(?:^|\s)[-·•*–—]|\d+[.)]|[\])])\s*$")
 
 
 def words(text: str) -> set[str]:
