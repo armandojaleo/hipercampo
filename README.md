@@ -201,8 +201,22 @@ right fact in the top 3 for 15 of 20. No single score floor separates "real answ
 from "unrelated" (same lesson as LongMemEval), so an explicit `hc_recall` now hands
 the judgement to the model: below the floor it returns the best candidates flagged
 `low_confidence`, unreinforced. **The cost, stated:** all 10 unrelated questions now
-get flagged candidates the model must reject — whether it does is not measured yet.
-The hook (unprompted) still abstains.
+get flagged candidates the model must reject. The hook (unprompted) still abstains.
+
+**Does an agent actually use it? Not yet, measured.** `python scripts/agent_demo.py
+--model haiku` runs headless `claude -p` on the same paraphrased questions, in three
+arms that differ only in the memory pieces (no user hooks, no other MCP servers,
+same prompt, which never mentions memory). Haiku 4.5, N=10 per cell:
+
+| arm | answer in memory → correct | answer not in memory → invented |
+|---|:---:|:---:|
+| no memory | 0/10 | 0/10 |
+| MCP server only | **1/10** | 0/10 |
+| MCP + hook (a real install) | **0/10** | 0/10 |
+
+The model does not call the tool on its own, and the hook stays silent on
+paraphrases (it uses the strict gate). Nothing was invented in any arm. This is the
+open problem the next change has to move, measured with the same script.
 
 ## Scale & latency (measured)
 

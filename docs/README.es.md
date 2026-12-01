@@ -145,8 +145,23 @@ ranking tenía el hecho correcto en el top 3 en 15 de 20. Ningún suelo escalar 
 `hc_recall` explícito ahora deja el juicio al modelo: bajo el suelo devuelve los
 mejores candidatos marcados `low_confidence`, sin reforzarlos. **El coste, dicho:**
 las 10 preguntas ajenas reciben ahora candidatos marcados que el modelo debe
-rechazar — si lo hace aún no está medido. El hook (sin que nadie pregunte) sigue
-absteniéndose.
+rechazar. El hook (sin que nadie pregunte) sigue absteniéndose.
+
+**¿Lo usa de verdad un agente? Todavía no, medido.** `python scripts/agent_demo.py
+--model haiku` lanza `claude -p` sin interfaz con las mismas preguntas parafraseadas,
+en tres brazos que solo difieren en las piezas de memoria (sin hooks del usuario, sin
+otros servidores MCP, mismo prompt, que nunca menciona la memoria). Haiku 4.5, N=10
+por celda:
+
+| brazo | respuesta en memoria → acierta | respuesta no está → inventa |
+|---|:---:|:---:|
+| sin memoria | 0/10 | 0/10 |
+| solo servidor MCP | **1/10** | 0/10 |
+| MCP + hook (instalación real) | **0/10** | 0/10 |
+
+El modelo no llama a la herramienta por iniciativa propia, y el hook calla ante las
+paráfrasis (usa la puerta estricta). Ningún brazo inventó nada. Es el problema
+abierto que el próximo cambio tiene que mover, medido con el mismo script.
 
 ## Escala y latencia (medido)
 
