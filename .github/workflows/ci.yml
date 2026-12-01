@@ -60,6 +60,10 @@ jobs:
             python-version: "3.11"
           - os: ubuntu-latest
             python-version: "3.13"
+            # The token budget has two estimators: characters (default) and
+            # tiktoken (what the README recommends). The budget broke only under
+            # tiktoken (30 -> 32), invisible while no cell installed it.
+            extra: "tiktoken"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -73,7 +77,7 @@ jobs:
       # that goes red on its own teaches you to ignore red builds. Bump deliberately.
       # ruff is pre-1.0, so its breaking changes arrive in MINOR bumps: ceiling there.
       - name: Install
-        run: pip install -e . "ruff>=0.15,<0.16" "coverage>=7.15,<8" "mypy>=2.3,<3" "pytest>=9,<10"
+        run: pip install -e . "ruff>=0.15,<0.16" "coverage>=7.15,<8" "mypy>=2.3,<3" "pytest>=9,<10" ${{ matrix.extra }}
 
       - name: Lint (ruff)
         run: python -m ruff check hipercampo/ tests/ scripts/ examples/

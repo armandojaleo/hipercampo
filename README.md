@@ -238,9 +238,15 @@ Memories are injected **whole or not at all**: one cut in half looks like
 information and isn't, so what doesn't fit is omitted and *said*, with a pointer to
 `hc_recall`. And when nobody asked a question, hipercampo only interrupts if the
 memory's *direct* activation clears a stricter bar — measured, because both the
-final score and z-contrast failed to separate signal from noise. Measured end to
-end: **87k → 26k tokens** over a 30-turn session. Counts are character-based
-estimates; install `tiktoken` for exactness.
+final score and z-contrast failed to separate signal from noise.
+
+What hipercampo itself costs (its **own overhead**, not a saving on the session):
+trimming the tool surface took it from ~87k to ~26k tokens over a 30-turn session
+(character estimate). Re-measured with `tiktoken` against a seeded throwaway
+database (`python scripts/tokens.py`, reproducible): **~33k tokens per 30 turns**,
+almost all of it the 7 tool definitions (1080 tok/request); the hook adds ~36
+tok/turn and fired once where it shouldn't (1 false trigger in 6 prompts). Next to
+a context that grows to 120–160k per call in a long session, that is ~1%.
 
 ## One session or many, without losing the thread
 

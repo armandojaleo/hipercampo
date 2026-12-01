@@ -181,9 +181,15 @@ Los recuerdos se inyectan **enteros o nada**: uno cortado por la mitad parece
 información y no lo es, así que lo que no cabe se omite y *se dice*, indicando
 `hc_recall` para pedirlo. Y cuando nadie ha preguntado, hipercampo solo interrumpe
 si la activación *directa* del recuerdo supera un listón más exigente — medido,
-porque ni el score final ni el contraste (z) separaban la señal del ruido. Medido
-de punta a punta: **87k → 26k tokens** en una sesión de 30 turnos. Las cuentas son
-estimaciones por caracteres; instala `tiktoken` si quieres exactitud.
+porque ni el score final ni el contraste (z) separaban la señal del ruido.
+
+Lo que cuesta hipercampo en sí (su **propio sobrecoste**, no un ahorro de la sesión):
+recortar las herramientas lo bajó de ~87k a ~26k tokens en 30 turnos (estimación
+por caracteres). Remedido con `tiktoken` sobre una base de datos de prueba sembrada
+(`python scripts/tokens.py`, reproducible): **~33k tokens cada 30 turnos**, casi
+todo las 7 definiciones de herramientas (1080 tok/petición); el hook añade ~36
+tok/turno y saltó una vez sin motivo (1 falso disparo en 6 prompts). Frente a un
+contexto que crece a 120–160k por llamada en una sesión larga, es ~1%.
 
 ## Una sesión o muchas, sin perder el hilo
 

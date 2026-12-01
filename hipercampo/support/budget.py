@@ -164,10 +164,13 @@ def headline(text: str, max_tokens: int = HEADLINE_TOKENS) -> str:
     return truncate(first, max_tokens).replace(" […]", " …")
 
 
-def _notice(omitted: int, budget: int) -> str:
+def _notice(omitted: int, budget: int, short: bool = False) -> str:
     """What gets said when something doesn't fit. Kept separate because its
     own cost has to be RESERVED before the budget gets divided up (see
-    `fit_budget`)."""
+    `fit_budget`). The short form is for budgets too tight for the long one:
+    it still says that something is missing and how to get it."""
+    if short:
+        return f"({omitted} don't fit; hc_recall)"
     return (f"({omitted} more memory(ies) don't fit in the {budget}-token "
             f"budget; ask for them with hc_recall if you need them)")
 
@@ -205,7 +208,13 @@ def fit_budget(lines: list[str], budget: int | None = None) -> tuple[list[str], 
     # being enforced (measured: budget of 40 -> 52 actual, 30% over). The
     # worst case is reserved —all lines omitted, which gives the longest
     # number— so the reserve is never too small at the end.
-    reserve = estimate_tokens(_notice(max(1, len(lines) - 1), budget))
+    # The header always goes in, so it counts against the budget too: with a
+    # tight budget, header + long notice alone overran it (measured with
+    # tiktoken: 30 -> 32). Then the short notice is used instead.
+    worst = max(1, len(lines) - 1)
+    head = estimate_tokens(lines[0]) if lines else 0
+    short = head + estimate_tokens(_notice(worst, budget)) > budget
+    reserve = estimate_tokens(_notice(worst, budget, short))
     cap = max(0, budget - reserve)
 
     output, spent, omitted = [], 0, 0
@@ -224,7 +233,7 @@ def fit_budget(lines: list[str], budget: int | None = None) -> tuple[list[str], 
     if omitted:                                   # the omission is STATED, and stated
         # with how to get what's missing: so the model can decide if it
         # needs it instead of believing it already has everything.
-        output.append(_notice(omitted, budget))
+        output.append(_notice(omitted, budget, short))
     return output, {"tokens": sum(estimate_tokens(x) for x in output),
                     "budget": budget, "original": original,
                     "omitted": omitted}
