@@ -15,6 +15,27 @@ All notable changes to this project are documented here. Format loosely based on
 - A log action named like an `Object` key (`constructor`, `toString`) painted
   native code into its colour style. Cosmetic, and only possible with a hand-made
   log line.
+- **A search starting with a dash was parsed as an option.** `-v` failed with
+  "unrecognized arguments"; `--nav` silently became a different search mode with no
+  query. The query now follows `--`. Checked against the real CLI in all four modes.
+- **A CLI command that ran and failed was run again through other interpreters**
+  (`python -m`, `python3 -m`, `py -m`), and the first that answered became the
+  command for the rest of the session. A purge or a move that failed half-way could
+  run a second time under another Python install. The fallbacks now apply only when
+  the executable is missing; a real failure is reported once.
+- **Windows: servers registered at Claude Code's local scope were invisible to the
+  viewer.** Claude keys `~/.claude.json` projects as `e:/work/proj` (either drive
+  case), VS Code reports `e:\work\proj`, and the lookup compared them as strings.
+  Neither "edit linked contexts" nor opening on this project's namespace saw them.
+- **A server name present at both user scope and local scope** was offered as two
+  identical choices, and editing either rewrote the user-scope entry, which every
+  project shares. Each choice now names its scope and edits exactly that entry.
+- New `editor/tests/host.test.js` (20 cases) and a reusable `host-harness.js` for
+  the extension host: every webview message branch, the purge confirmation, and
+  the `~/.claude.json` rewrite (other keys, indentation, byte-exact backup) against
+  a temporary home, never the real one. The four regressions above were seen
+  failing first; two mutations (purge without confirmation, a move offering its
+  own context) were confirmed to turn the suite red.
 - New `editor/tests/e2e/adversarial.spec.js` (23 tests): markup in every text field
   of every panel, text that must read exactly as written, partial CLI answers,
   prototype-named keys, and a narrow side bar. Each fix was seen failing first.

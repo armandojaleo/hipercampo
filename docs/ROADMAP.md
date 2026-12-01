@@ -437,10 +437,12 @@ What is still missing:
   they say nothing about whether the panel *renders* correctly. That is the
   Playwright side: 38 tests now, 81.3% of `viewer.js` lines executed — executed,
   not necessarily asserted.
-- ⚪ **Most of the extension host is still untested.** The new contract test closes
-  the specific path-passing trap; `Panel`/`chooseDatabase`/`editLinked` and the
-  remaining `onMessage` branches (`mutate`, `reclassify`, `backup`, `kill-server`,
-  `set-budget`, `reindex`) have no coverage yet.
+- 🟡 **The extension host.** `editor/tests/host.test.js` (2026-12-01) covers every
+  `onMessage` branch, the purge confirmation, and `editLinked`'s rewrite of
+  `~/.claude.json` against a temporary home. It found four real bugs on its first
+  run (dash-prefixed searches, failed commands re-run through other interpreters,
+  Windows project keys, user/local scope confusion). Still untested: `Panel`,
+  `chooseDatabase`, the `.db` watcher and its debounce, and `postActivity`.
 
 ## Phase 7 — Engineering maturity and the path to embedded use
 

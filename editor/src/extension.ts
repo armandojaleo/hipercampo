@@ -89,14 +89,15 @@ function tryRun(cmd: string, args: string[]): Promise<{ out: string } | { notFou
 /** Run the CLI, trying the cached command or candidates until one exists. Reject with
  * a readable message when none is found or a real invocation fails. */
 async function run(args: string[]): Promise<string> {
-  const commands = resolved ? [resolved, ...candidates()] : candidates();
-  let lastFailure = "";
+  const commands = [...new Set(resolved ? [resolved, ...candidates()] : candidates())];
   for (const cmd of commands) {
     const r = await tryRun(cmd, args);
     if ("out" in r) { resolved = cmd; return r.out; }
-    if ("fail" in r) lastFailure = r.fail;   // The executable exists: this is a real error.
+    // The executable exists and the command ran: report it, never retry it through
+    // another interpreter. Re-running a write that may already have committed (a
+    // purge, a reclassify) is how a failure turns into a duplicate.
+    if ("fail" in r) throw new Error(r.fail);
   }
-  if (lastFailure) throw new Error(lastFailure);
   throw new Error(hostMessages(vscode.env.language).commandNotFound);
 }
 
@@ -147,10 +148,11 @@ async function fetchGraph(): Promise<{ memories: Memory[]; edges: any[]; scope: 
 // including associated and dormant memories—the "eureka" path). Both use the
 // environment's namespace.
 async function agentSearch(query: string, mode: "recall" | "recall-auto" | "recall-nav" | "muse"): Promise<Memory[]> {
-  const args = mode === "recall-nav" ? ["recall", "--nav", query]
-    : mode === "recall-auto" ? ["recall", "--nav-auto", query]
-    : [mode, query];
-  const out = await run(args);
+  const head = mode === "recall-nav" ? ["recall", "--nav"]
+    : mode === "recall-auto" ? ["recall", "--nav-auto"]
+    : [mode];
+  // "--" ends the options: a search for "-v" or "--nav" is text, not a flag.
+  const out = await run([...head, "--", query]);
   const hits = JSON.parse(out);
   return Array.isArray(hits) ? hits : [];
 }
@@ -232,7 +234,31 @@ async function chooseDatabase(): Promise<boolean> {
 // asked for is editing HIPERCAMPO_LINKED where it really lives: the mcpServers entries
 // in the workspace .mcp.json and the global ~/.claude.json that Claude itself reads.
 
-interface LinkedTarget { file: string; server: string; }
+/** One hipercampo server entry. `projectKey` set: it lives under projects[key] of
+ * ~/.claude.json (Claude's "local" scope); unset: the file's top-level mcpServers.
+ * Two entries may share a server name, so the name alone never identifies one. */
+interface LinkedTarget { file: string; server: string; projectKey?: string; }
+
+/** Claude Code keys ~/.claude.json projects by the path as it was given: on Windows
+ * with forward slashes and either drive-letter case ('e:/x' and 'E:/x' both occur),
+ * while VS Code reports 'e:\x'. Windows paths compare case-insensitively. */
+export function samePath(a: string, b: string): boolean {
+  const norm = (p: string) => {
+    const s = p.replace(/[\\/]+$/, "");
+    return /^[A-Za-z]:[\\/]/.test(s) ? s.replace(/\\/g, "/").toLowerCase() : s;
+  };
+  return norm(a) === norm(b);
+}
+
+function projectKeys(data: any, ws: string): string[] {
+  const projects = data?.projects;
+  if (!projects || typeof projects !== "object") return [];
+  return Object.keys(projects).filter((k) => samePath(k, ws));
+}
+
+function serversOf(data: any, t: LinkedTarget): any {
+  return t.projectKey === undefined ? data?.mcpServers : data?.projects?.[t.projectKey]?.mcpServers;
+}
 
 /** A server counts as "hipercampo" when its env carries one of our variables — this
  * avoids guessing from `command`, which users are free to alias or wrap. */
@@ -240,10 +266,10 @@ function isHipercampoEnv(env: any): boolean {
   return !!env && ("HIPERCAMPO_NAMESPACE" in env || "HIPERCAMPO_LINKED" in env || "HIPERCAMPO_DB" in env);
 }
 
-function collectServers(servers: any, file: string, out: LinkedTarget[]): void {
+function collectServers(servers: any, file: string, out: LinkedTarget[], projectKey?: string): void {
   if (!servers || typeof servers !== "object") return;
   for (const name of Object.keys(servers)) {
-    if (isHipercampoEnv(servers[name]?.env)) out.push({ file, server: name });
+    if (isHipercampoEnv(servers[name]?.env)) out.push({ file, server: name, projectKey });
   }
 }
 
@@ -262,7 +288,10 @@ function findLinkedTargets(): LinkedTarget[] {
     try {
       const data = JSON.parse(fs.readFileSync(file, "utf8"));
       collectServers(data.mcpServers, file, out);
-      if (wsFolder) collectServers(data.projects?.[wsFolder]?.mcpServers, file, out);
+      if (wsFolder) {
+        for (const key of projectKeys(data, wsFolder))
+          collectServers(data.projects[key]?.mcpServers, file, out, key);
+      }
     } catch { /* No file, or not JSON we understand: nothing to offer for it. */ }
   }
   return out;
@@ -280,9 +309,9 @@ export function projectNamespace(): string | undefined {
   for (const t of findLinkedTargets()) {
     try {
       const data = JSON.parse(fs.readFileSync(t.file, "utf8"));
-      const env = data.mcpServers?.[t.server]?.env ?? data.projects?.[ws]?.mcpServers?.[t.server]?.env;
+      const env = serversOf(data, t)?.[t.server]?.env;
       // The global ~/.claude.json top-level server is not specific to this folder.
-      const local = t.file === path.join(ws, ".mcp.json") || !!data.projects?.[ws]?.mcpServers?.[t.server];
+      const local = t.file === path.join(ws, ".mcp.json") || t.projectKey !== undefined;
       if (local && env?.HIPERCAMPO_NAMESPACE) return String(env.HIPERCAMPO_NAMESPACE);
     } catch { /* unreadable: try the next one */ }
   }
@@ -293,9 +322,7 @@ export function projectNamespace(): string | undefined {
 function readLinkedValue(target: LinkedTarget): string {
   try {
     const data = JSON.parse(fs.readFileSync(target.file, "utf8"));
-    const env = data.mcpServers?.[target.server]?.env
-      ?? data.projects?.[projectPath() || ""]?.mcpServers?.[target.server]?.env;
-    return env?.HIPERCAMPO_LINKED || "";
+    return serversOf(data, target)?.[target.server]?.env?.HIPERCAMPO_LINKED || "";
   } catch { return ""; }
 }
 
@@ -320,10 +347,10 @@ function writeLinkedValue(target: LinkedTarget, value: string): void {
     else delete server.env.HIPERCAMPO_LINKED;
     return true;
   };
-  const wsFolder = projectPath();
-  const done = apply(data.mcpServers)
-    || (wsFolder ? apply(data.projects?.[wsFolder]?.mcpServers) : false);
-  if (!done) throw new Error(`Server "${target.server}" not found in ${target.file}`);
+  // Exactly the entry that was picked: falling back to another scope with the same
+  // server name is how a local edit used to rewrite the user-scope server.
+  if (!apply(serversOf(data, target)))
+    throw new Error(`Server "${target.server}" not found in ${target.file}`);
   fs.writeFileSync(`${target.file}.bak-hipercampo`, raw, "utf8");
   const indent = detectIndent(raw);
   fs.writeFileSync(target.file, JSON.stringify(data, null, indent) + "\n", "utf8");
@@ -352,7 +379,9 @@ async function editLinked(): Promise<boolean> {
   let picks = targets;
   if (targets.length > 1) {
     const items = targets.map((t) => ({
-      label: t.server, description: t.file, picked: true, target: t,
+      label: t.server,
+      description: t.projectKey === undefined ? t.file : `${t.file} · ${t.projectKey}`,
+      picked: true, target: t,
     }));
     const selected = await vscode.window.showQuickPick(items,
       { canPickMany: true, placeHolder: text.chooseServers });
