@@ -471,6 +471,29 @@ esquema, lectura y permiso de escritura. Si la base de datos falla en medio de u
 operación, hipercampo **avisa en el registro, reconecta y reintenta una vez**; si aun
 así no puede, devuelve un error legible en vez de tirar el servidor MCP.
 
+### ¿Son reales sus asociaciones? (`relink`, una vez al actualizar a 0.1.0b18)
+
+Los recuerdos anteriores a 0.1.0b18 se enlazaban con un umbral fijo de similitud
+(0.58) que, medido en una memoria real de 1404 recuerdos, queda **por debajo del
+suelo de ruido** de las notas de una persona: dos recuerdos al azar llegan a
+0.62–0.66. La mayoría de esos enlaces no significaban nada, y `muse` y `dream` los
+recorrían. `relink` mide el suelo de ruido de cada contexto y rehace el grafo por
+encima:
+
+```bash
+hipercampo relink --all-namespaces            # solo informa: qué cambiaría
+hipercampo relink --all-namespaces --apply    # primero hace copia, luego escribe
+```
+
+Quita los enlaces léxicos y de consolidación bajo el suelo medido, añade los enlaces
+entre recuerdos que comparten un nombre raro (un hash de commit, un producto, una
+persona) y guarda el umbral para que los recuerdos nuevos también enlacen por
+encima. Nunca toca los recuerdos, el mapa de navegación ni las propuestas de dream,
+y es idempotente: una segunda pasada no cambia nada. El recuerdo normal no recorre
+el grafo, así que no le afecta; a `muse`, `dream` y la consolidación sí. En esa
+memoria real quitó ~9.3k de ~12k enlaces y añadió ~400. Los contextos con menos de
+30 recuerdos se dejan como están (demasiado pocos para medir el ruido).
+
 ### Memoria entre proyectos (contextos enlazados)
 
 Cada proyecto sigue teniendo su memoria aislada, pero puedes **enlazar** otros en

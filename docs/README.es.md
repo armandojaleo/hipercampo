@@ -28,6 +28,13 @@ que imita al hipocampo, con cuatro ideas integradas en un ciclo:
 > red neuronal ni GPU). El codificador base es **léxico**; para sinónimos hay un
 > hook semántico opcional (más abajo). Todo es sustituible sin tocar el resto.
 
+> **Novedades en 0.1.0b18** — un agente con hipercampo ya responde desde la
+> memoria: 8–9/10 con el hook, 0 inventadas, frente a 0/10 antes (ejecuciones
+> reales de `claude -p`, ver [Entre sesiones](#entre-sesiones-de-punta-a-punta-medido)).
+> **Visor nuevo v0.9.22** en el Marketplace de VS Code: abre en los recuerdos de
+> este proyecto. Tras actualizar, ejecuta una vez
+> `hipercampo relink --all-namespaces` — detalles en el [CHANGELOG](CHANGELOG.md).
+
 ---
 
 ## Instalación (guía completa: [INSTALL.es.md](INSTALL.es.md))

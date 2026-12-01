@@ -501,6 +501,28 @@ and write permission. If the database fails mid-operation, hipercampo **warns in
 the log, reconnects and retries once**; if it still cannot, it returns a readable
 error instead of taking the MCP server down.
 
+### Are its associations real? (`relink`, once after upgrading to 0.1.0b18)
+
+Memories older than 0.1.0b18 were linked with a fixed similarity threshold (0.58)
+that, measured on a real memory of 1404 memories, sits **below the noise floor** of
+one person's notes: two random memories reach 0.62–0.66. Most of those links meant
+nothing, and `muse` and `dream` walked them. `relink` measures each context's
+noise floor and rebuilds the graph above it:
+
+```bash
+hipercampo relink --all-namespaces            # report only: what would change
+hipercampo relink --all-namespaces --apply    # backs the file up first, then writes
+```
+
+It removes lexical and consolidation links below the measured floor, adds the
+links between memories that share a rare name (a commit hash, a product, a
+person), and stores the threshold so new memories link above it too. It never
+touches the memories themselves, the navigation map or dream's proposals, and it
+is idempotent: a second run changes nothing. Plain recall does not walk the graph,
+so it is unaffected; `muse`, `dream` and consolidation are. On that real memory it
+removed ~9.3k of ~12k links and added ~400. Contexts with fewer than 30 memories
+are left alone (too few to measure noise).
+
 ### Memory across projects (linked contexts)
 
 Each project keeps its own isolated memory, but you can **link** others read-only

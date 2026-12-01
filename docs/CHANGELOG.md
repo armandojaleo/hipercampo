@@ -5,6 +5,30 @@ All notable changes to this project are documented here. Format loosely based on
 
 ## [Unreleased]
 
+## [0.1.0b18] — 2026-12-01
+
+**In short:** an agent with hipercampo now actually answers from memory — measured
+with real `claude -p` runs, Haiku 4.5, N=10 per cell, two runs: no memory 0/10, MCP
+server only 5–7/10, MCP + hook 8–9/10, nothing invented with the hook (Sonnet 5,
+one run: 0 / 8 / 9). Before this release every arm read 0/10. Also: muse no longer
+undoes forgetting, associations are rebuilt above each memory's measured noise,
+and memories that share a rare name are linked.
+
+**Upgrading:**
+1. `pip install -U --pre hipercampo`, then restart the MCP servers (the viewer's
+   ↻ button, or `hipercampo restart`): a running server keeps serving old code.
+2. Once: `hipercampo relink --all-namespaces` to see what would change, then
+   `--apply` (it backs the file up first). See INSTALL, "Are its associations
+   real?".
+3. **New viewer, v0.9.22**, on the VS Code Marketplace: it opens on this
+   project's memories instead of every context's (details below). VS Code updates
+   it on its own; or install it from the Extensions panel.
+
+New scripts to reproduce every number here: `scripts/remembers.py` (recall across
+sessions through the real MCP server), `scripts/agent_demo.py` (agent with and
+without hipercampo; spends real model calls), `scripts/session_cost.py --cut`
+(what cutting a long session saves), and a reproducible `scripts/tokens.py`.
+
 ### Changed — the hook offers weak candidates on a clear question
 - **Measured with real model calls first** (`scripts/agent_demo.py`, headless
   `claude -p`, Haiku 4.5, N=10 per cell): with the strict gate, an agent with

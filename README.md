@@ -30,6 +30,13 @@ modeled on the hippocampus, with four ideas integrated into a cycle:
 > net, no GPU). The base encoder is **lexical**; for synonyms there's an optional
 > semantic hook (below). Everything is swappable without touching the rest.
 
+> **New in 0.1.0b18** — an agent with hipercampo now answers from memory: 8–9/10
+> with the hook, 0 invented, against 0/10 before (real `claude -p` runs, see
+> [Across sessions](#across-sessions-end-to-end-measured)). **New viewer v0.9.22**
+> on the VS Code Marketplace: it opens on this project's memories. After
+> upgrading, run `hipercampo relink --all-namespaces` once — details in the
+> [CHANGELOG](docs/CHANGELOG.md).
+
 ---
 
 ## Install (full guide: [INSTALL.md](docs/INSTALL.md))
