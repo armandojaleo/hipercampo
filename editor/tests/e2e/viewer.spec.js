@@ -72,6 +72,40 @@ test("opens on this project's context, and refreshes keep the user's choice", as
   expect(errors).toEqual([]);
 });
 
+test("facts and ideas follow the same context filter as the list", async ({ page }) => {
+  // 0.9.22 made the list open on this project; the Facts and Ideas tabs still
+  // showed every context's (spotted by the user on a real memory).
+  const mk = (id, namespace) => ({ ...SAMPLE.nodes[0], id, namespace, text: `${namespace} #${id}` });
+  const data = { home: "proj-here",
+    nodes: [mk(1, "proj-here"), mk(2, "proj-here"), mk(3, "proj-other")], edges: [] };
+  const errors = await openViewer(page, { data });
+  const fact = (id, context) => ({ id, context, current: true,
+    fields: { subject: `${context}-s`, predicate: "p", object: "o" } });
+  const idea = (id, context) => ({ a: `${context} a`, b: `${context} b`, via: "v",
+    a_id: id, b_id: id + 1, similarity: 0.6, context });
+
+  await page.locator('[data-view="facts"]').click();
+  await send(page, { type: "facts", data: { facts: [fact(1, "proj-here"), fact(2, "proj-other"),
+    fact(3, "proj-other")] } });
+  await expect(page.locator("#view-facts .fact")).toHaveCount(1);
+  await expect(page.locator("#view-facts .fact")).toContainText("proj-here-s");
+
+  await page.locator('[data-view="ideas"]').click();
+  await send(page, { type: "ideas", data: { bridges: [idea(10, "proj-other"), idea(20, "proj-here")] } });
+  await expect(page.locator("#view-ideas .idea")).toHaveCount(1);
+  await expect(page.locator("#view-ideas .idea")).toContainText("proj-here a");
+
+  // Widening the filter re-renders the open tab at once, without a new request.
+  await page.locator("#all").check();
+  await expect(page.locator("#view-ideas .idea")).toHaveCount(2);
+  // Opening a tab asks for fresh data (as it always did); it arrives unfiltered.
+  await page.locator('[data-view="facts"]').click();
+  await send(page, { type: "facts", data: { facts: [fact(1, "proj-here"), fact(2, "proj-other"),
+    fact(3, "proj-other")] } });
+  await expect(page.locator("#view-facts .fact")).toHaveCount(3);
+  expect(errors).toEqual([]);
+});
+
 test("a project with no memories of its own still opens on everything", async ({ page }) => {
   const data = { ...SAMPLE, home: "proj-empty" };
   await openViewer(page, { data });

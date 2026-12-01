@@ -5,6 +5,18 @@ All notable changes to this project are documented here. Format loosely based on
 
 ## [Unreleased]
 
+### Fixed — viewer (extension v0.9.23)
+- **The Facts and Ideas tabs showed every context's, even with the list filtered
+  to this project.** 0.9.22 made the viewer open on the workspace's own context,
+  but only the list, map, timeline and scatter honoured that filter: Facts and
+  Ideas rendered everything the CLI returned (`--all-namespaces`). They now follow
+  the same context chips and "all contexts" box, and re-render at once when the
+  filter changes. Spotted by the user on a real memory. One Playwright test, seen
+  failing against the old `viewer.js`.
+- The viewer workflow now packages the `.vsix` and attaches it to the tag's GitHub
+  release instead of publishing to the Marketplace (which needs a secret the
+  repository does not have); the Marketplace upload is done by hand.
+
 ## [0.1.0b18] — 2026-12-01
 
 **In short:** an agent with hipercampo now actually answers from memory — measured

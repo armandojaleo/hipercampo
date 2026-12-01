@@ -439,7 +439,15 @@
     return L.nadaMostrar;
   }
 
+  // Facts and Ideas arrive from every context (--all-namespaces) and follow the same
+  // context filter as the list: kept here and re-rendered whenever ACTIVE changes.
+  // They used to show every context's even after the list opened on this project.
+  let FACTS_DATA = null, IDEAS_DATA = null;
+  const inScope = (ctx) => !ACTIVE || !ctx || ACTIVE.has(ctx);
+
   function repaint() {
+    if (FACTS_DATA) renderFacts(FACTS_DATA);
+    if (IDEAS_DATA) renderIdeas(IDEAS_DATA);
     if (REQUEST_VIEW[VIEW]) return;   // Status/tokens/log are not rendered from here.
     let items = visibleMemories();
     if (VIEW === "list") items = listMemories(items);
@@ -1164,7 +1172,8 @@
   function renderIdeas(d) {
     const c = $("view-ideas");
     if (!d) { c.innerHTML = `<p class="hint">${L.ideasCargando}</p>`; return; }
-    const br = d.bridges || [];
+    IDEAS_DATA = d;
+    const br = (d.bridges || []).filter((b) => inScope(b.context));
     if (!br.length) { c.innerHTML = `<p class="hint">${L.ideasVacio}</p>`; return; }
     // Consolidated memories can be multi-line bulleted summaries ("[grouped x2]\n· …");
     // sliced raw they read as a garbled mid-sentence fragment, not an idea. Collapse
@@ -1191,7 +1200,8 @@
   function renderFacts(d) {
     const c = $("view-facts");
     if (!d) { c.innerHTML = `<p class="hint">${L.factsCargando}</p>`; return; }
-    const fs = d.facts || [];
+    FACTS_DATA = d;
+    const fs = (d.facts || []).filter((f) => inScope(f.context));
     if (!fs.length) { c.innerHTML = `<p class="hint">${L.factsVacio}</p>`; return; }
     const chip = (f) => {
       const s = f.fields.subject, p = f.fields.predicate, o = f.fields.object;
