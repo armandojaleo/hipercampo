@@ -20,9 +20,12 @@ and memories that share a rare name are linked.
 2. Once: `hipercampo relink --all-namespaces` to see what would change, then
    `--apply` (it backs the file up first). See INSTALL, "Are its associations
    real?".
-3. **New viewer, v0.9.22**, on the VS Code Marketplace: it opens on this
-   project's memories instead of every context's (details below). VS Code updates
-   it on its own; or install it from the Extensions panel.
+3. **New viewer, v0.9.22**: it opens on this project's memories instead of every
+   context's (details below). Download `hipercampo-viewer-0.9.22.vsix` from the
+   [GitHub release](https://github.com/armandojaleo/hipercampo/releases/tag/v0.1.0b18)
+   and run `code --install-extension hipercampo-viewer-0.9.22.vsix`. The
+   Marketplace listing is not updated yet: the publish workflow needs the
+   `VSCE_PAT` secret (editor/PUBLISHING.md).
 
 New scripts to reproduce every number here: `scripts/remembers.py` (recall across
 sessions through the real MCP server), `scripts/agent_demo.py` (agent with and
