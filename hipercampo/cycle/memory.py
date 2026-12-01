@@ -1080,8 +1080,15 @@ class Hipercampo:
         for i, ws in enumerate(toks):
             for t in ws:
                 index.setdefault(t, []).append(i)
-        have = {frozenset((s, d)) for s, d in self.store.db.execute(
-            "SELECT src, dst FROM links WHERE namespace=? AND type='entity'", (ns,))}
+        # Any pair already associated (lexical, entity, consolidation, atom), in
+        # either direction, needs no entity link: link() would merge into the
+        # existing one and reinforce its weight on every run (seen: a second
+        # relink "added" 100+ per context on the real memory). Links this run
+        # removes don't count as existing.
+        dropped = set(drop)
+        have = {frozenset((s, d)) for rid, s, d in self.store.db.execute(
+            "SELECT rowid, src, dst FROM links WHERE namespace=? AND status='confirmed' "
+            "AND type != 'knn'", (ns,)) if rid not in dropped}
         pairs = set()
         for t, idx in index.items():
             if len(idx) < 2 or len(idx) > ENTITY_MAX_DF + 1:

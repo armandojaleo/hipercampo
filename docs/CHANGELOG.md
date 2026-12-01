@@ -52,7 +52,8 @@ All notable changes to this project are documented here. Format loosely based on
   never got, and stores the threshold so new writes link above it too. It never
   touches memories, the knn map, atom links or dream proposals. **Reports only**;
   `--apply` backs the file up first. Dry run on that memory: ~8.7k of ~12k links
-  removed, ~1.1k entity links added. Stated: in the 0.59–0.62 band some removed
+  removed, ~400 entity links added (a first count of ~1.1k included pairs already
+  linked lexically; relink is idempotent now, tested). Stated: in the 0.59–0.62 band some removed
   pairs ARE related (lexical similarity cannot tell them apart there); recall does
   not walk the graph by default, so this affects muse, dream and consolidation.
 

@@ -91,6 +91,27 @@ def test_existing_memories_get_entity_links():
             hc.close()
 
 
+def test_relink_is_idempotent():
+    # Seen on the real memory: a second dry run still "added" 100+ entity links
+    # per context, for pairs already joined by a lexical link, and each --apply
+    # would have reinforced those weights again.
+    with tempfile.TemporaryDirectory() as tmp:
+        hc = _seed(tmp)
+        try:
+            ids = [hc.store.add(t, encode_text(t), 1.0, 0.6, 0.6) for t in (
+                "The dashboard named Atlas is refreshed every Monday at 06:00.",
+                "The dashboard named Atlas is refreshed every Monday at 07:00.")]
+            hc.store.link(ids[0], ids[1], weight=0.9, type="lexical")  # strong, survives
+            hc.relink(dry_run=False)
+            w1 = sorted((e["src"], e["dst"], e["weight"]) for e in _links(hc))
+            rep = hc.relink(dry_run=False)
+            w2 = sorted((e["src"], e["dst"], e["weight"]) for e in _links(hc))
+            assert rep["added_entity"] == 0 and not rep["removed"], rep
+            assert w1 == w2, "a second relink changed the graph"
+        finally:
+            hc.close()
+
+
 def test_new_writes_link_above_the_measured_threshold():
     # Otherwise every new memory would weave noise-level links again.
     with tempfile.TemporaryDirectory() as tmp:
