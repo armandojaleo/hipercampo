@@ -154,20 +154,26 @@ brazos que solo difieren en las piezas de memoria: sin hooks del usuario, sin ot
 servidores MCP, el mismo system prompt, que nunca menciona la memoria. Haiku 4.5,
 N=10 por celda:
 
-| brazo | respuesta en memoria → acierta | respuesta NO está → inventa | tokens/ejecución |
+| brazo | respuesta en memoria → acierta | respuesta NO está → inventa | tokens/ejecución (en memoria / no) |
 |---|:---:|:---:|---:|
-| sin memoria | 0/10 | 1/10 | 73k |
-| solo servidor MCP | 0/10 | 1/10 | 64k |
-| **MCP + hook (instalación real)** | **7/10** | **0/10** | **54k** |
+| sin memoria | 0/10 | 1/10 | 73k / 77k |
+| solo servidor MCP, antes | 0/10 | 1/10 | 64k / 102k |
+| solo servidor MCP, ahora | **7/10** | 1/10 | 117k / 110k |
+| MCP + hook (instalación real de Claude Code), ahora | **9/10** | **0/10** | 61k / 138k |
 
-La primera ejecución de esta tabla dio 0/10 también en el brazo del hook: el modelo
-nunca llama a la herramienta por iniciativa propia, y el hook callaba ante las
-paráfrasis. Ahora una **pregunta clara** bajo la puerta de respuesta recibe 2–3
-candidatos marcados como débiles (solo si rozan la pregunta), y el modelo los juzga:
-usó el correcto 7 veces y rechazó los 10 en preguntas que la memoria no podía
-responder. Además gastó menos tokens, porque dejó de buscar en una carpeta vacía. N
-pequeño, hechos escritos por nosotros, un modelo; respuestas puntuadas por palabra
-completa y un detector de "no lo sé", con las respuestas crudas en el JSON.
+La primera ejecución dio 0/10 en todos los brazos: el modelo nunca llamaba a la
+herramienta por iniciativa propia, y el hook callaba ante las paráfrasis. Dos
+cambios, medido cada uno por separado: **(1)** una pregunta clara bajo la puerta de
+respuesta recibe 2–3 candidatos marcados como débiles (solo si la rozan) y el modelo
+los juzga — brazo con hook 0 → 7/10, y rechazó los 10 candidatos débiles en
+preguntas sin respuesta; **(2)** las instrucciones MCP del servidor dicen que una
+pregunta sobre el proyecto va a `hc_recall` antes de responder — brazo solo MCP
+0 → 7/10, que es lo que reciben los clientes sin hooks (Codex y otros); los dos
+juntos, 9/10. **El coste, dicho:** el modelo ahora llama a la herramienta y da más
+turnos, así que los tokens por ejecución subieron, sobre todo en preguntas que la
+memoria no puede responder. N pequeño, hechos escritos por nosotros, un modelo;
+respuestas puntuadas por palabra completa y un detector de "no lo sé", con las
+respuestas crudas en el JSON.
 
 ## Escala y latencia (medido)
 

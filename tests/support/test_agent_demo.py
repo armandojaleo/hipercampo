@@ -9,6 +9,7 @@ Run: python tests/support/test_agent_demo.py
 """
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -83,6 +84,8 @@ def test_arms_differ_only_in_the_memory_server(tmp_path):
     cfg = json.loads(Path(cfgarg.split("=", 1)[1]).read_text())
     env = cfg["mcpServers"]["hipercampo"]["env"]
     assert env["HIPERCAMPO_DB"] == db, "the agent must use the throwaway database"
+    assert env["PYTHONPATH"].split(os.pathsep)[0] == A.REPO, \
+        "the server must run this checkout, not the installed package"
 
 
 def test_unknown_questions_are_not_answered_by_any_stored_fact():

@@ -91,7 +91,10 @@ def mcp_config(db: str, folder) -> str:
     cfg = {"mcpServers": {"hipercampo": {
         "command": sys.executable, "args": ["-m", "hipercampo.server"],
         "env": {"HIPERCAMPO_DB": db, "HIPERCAMPO_NAMESPACE": "demo",
-                "HIPERCAMPO_FORCE_ENABLED": "1", "HIPERCAMPO_LOG": "0"}}}}
+                "HIPERCAMPO_FORCE_ENABLED": "1", "HIPERCAMPO_LOG": "0",
+                # this checkout first: an uncommitted change would otherwise be
+                # measured against the installed package, silently
+                "PYTHONPATH": REPO + os.pathsep + os.environ.get("PYTHONPATH", "")}}}}
     path = os.path.join(str(folder), "mcp.json")
     with open(path, "w", encoding="utf-8") as f:
         json.dump(cfg, f)

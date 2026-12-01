@@ -17,6 +17,14 @@ All notable changes to this project are documented here. Format loosely based on
   than without memory. Uncertain questions and statements keep the strict bar; an
   unrelated question ("capital of Mongolia") still gets silence.
 
+### Changed — MCP instructions name the trigger for `hc_recall`
+- The server's instructions now say: a question about this project (setup,
+  decisions, history) goes to `hc_recall` **before answering or exploring files**.
+  Measured with the same harness (Haiku 4.5, N=10): MCP-only arm 0/10 → 7/10 —
+  what clients without hooks get; with the hook too, 7/10 → 9/10, 0 invented.
+  Cost: the model calls the tool and takes more turns; tokens per run rose, most on
+  questions memory cannot answer (hook arm 84k → 138k there).
+
 ### Changed — `hc_recall` answers paraphrases (response shape: new optional fields)
 - **An explicit `hc_recall` no longer returns `[]` when the gate abstains: it returns
   the best candidates flagged `low_confidence: true` with a `note`, unreinforced.**

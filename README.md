@@ -209,20 +209,24 @@ paraphrased questions (the user's turn is the bare question), in three arms that
 differ only in the memory pieces: no user hooks, no other MCP servers, the same
 system prompt, which never mentions memory. Haiku 4.5, N=10 per cell:
 
-| arm | answer in memory → correct | answer NOT in memory → invented | tokens/run |
+| arm | answer in memory → correct | answer NOT in memory → invented | tokens/run (in memory / not) |
 |---|:---:|:---:|---:|
-| no memory | 0/10 | 1/10 | 73k |
-| MCP server only | 0/10 | 1/10 | 64k |
-| **MCP + hook (a real install)** | **7/10** | **0/10** | **54k** |
+| no memory | 0/10 | 1/10 | 73k / 77k |
+| MCP server only, before | 0/10 | 1/10 | 64k / 102k |
+| MCP server only, now | **7/10** | 1/10 | 117k / 110k |
+| MCP + hook (a real Claude Code install), now | **9/10** | **0/10** | 61k / 138k |
 
-The first run of this table read 0/10 for the hook arm too: the model never calls
-the tool on its own, and the hook stayed silent on paraphrases. Now a **clear
-question** below the answer gate gets 2–3 candidates flagged as weak (only if they
-graze the question at all), and the model judges them — it used the right one 7
-times and rejected all 10 on questions memory could not answer. It also spent fewer
-tokens, because it stopped searching an empty folder. Small N, facts written by us,
-one model; answers scored by whole-word match and a decline detector, raw answers
-kept in the JSON.
+The first run read 0/10 in every arm: the model never called the tool on its own,
+and the hook stayed silent on paraphrases. Two changes, each measured on its own:
+**(1)** a clear question below the answer gate gets 2–3 candidates flagged weak
+(only if they graze it), and the model judges them — hook arm 0 → 7/10, all 10
+weak candidates on unanswerable questions rejected; **(2)** the server's MCP
+instructions say a question about the project goes to `hc_recall` before answering
+— MCP-only arm 0 → 7/10, which is what clients without hooks (Codex, others) get;
+both together, 9/10. **The cost, stated:** the model now calls the tool and takes
+more turns, so tokens per run went up, most on questions memory cannot answer.
+Small N, facts written by us, one model; answers scored by whole-word match and a
+decline detector, raw answers in the JSON.
 
 ## Scale & latency (measured)
 
