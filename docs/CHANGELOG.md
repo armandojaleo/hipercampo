@@ -30,6 +30,20 @@ All notable changes to this project are documented here. Format loosely based on
 - **A server name present at both user scope and local scope** was offered as two
   identical choices, and editing either rewrote the user-scope entry, which every
   project shares. Each choice now names its scope and edits exactly that entry.
+- **The activity footer could announce an idea it had already shown.** It finds
+  "where it left off" by the last log line it saw, and matched that line's FIRST
+  occurrence. Byte-identical lines are common: 78 consecutive pairs in 5000 lines of
+  a real log, mostly `dream` results, which are exactly the lines the footer turns
+  into a clickable "found an idea". It now matches the last occurrence.
+- New `editor/tests/watch.test.js` (8 cases, real `fs.watch` on a temp folder): the
+  mute window that stops the viewer's own reads from reloading it in a loop, one
+  reload per burst of WAL events, the `.log` next to the database refreshing while
+  another `.db` in the same folder does not, re-watching when the database changes,
+  and the footer's baseline, rotation cap and silent failure. Its first version of
+  the loop test passed with both guards deleted (it only touched the WAL on `graph`,
+  before watching starts); fixed so every CLI call touches it, as the real one
+  does. Deleting the guards, the file-name filter, or the old watcher's `close()`
+  now each turn it red.
 - New `editor/tests/host.test.js` (20 cases) and a reusable `host-harness.js` for
   the extension host: every webview message branch, the purge confirmation, and
   the `~/.claude.json` rewrite (other keys, indentation, byte-exact backup) against

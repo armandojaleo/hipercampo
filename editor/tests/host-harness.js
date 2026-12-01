@@ -102,9 +102,13 @@ function openView() {
     onDidReceiveMessage(fn) { handler = fn; return { dispose() {} }; },
     postMessage: async (m) => { posted.push(m); return true; },
   };
-  const view = { webview, onDidChangeVisibility() {}, onDidDispose() {}, visible: true };
+  let onDispose = () => {};
+  const view = { webview, onDidChangeVisibility() {}, onDidDispose(fn) { onDispose = fn; },
+                 visible: true };
   registered.providers["hipercampo.home"].resolveWebviewView(view, {}, undefined);
-  return { send: (m) => handler(m) };
+  // dispose() closes the controller's .db watcher, which would otherwise keep the
+  // test process alive.
+  return { send: (m) => handler(m), dispose: () => onDispose() };
 }
 
 /** Clear recorded calls and messages between cases. */

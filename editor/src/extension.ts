@@ -587,8 +587,11 @@ class Controller {
         this.lastActivityRaw = entries[entries.length - 1].raw;   // baseline only
         return;
       }
+      // The LAST occurrence: the baseline is the last line seen, and byte-identical
+      // lines are common (78 consecutive pairs in 5000 lines of a real log, mostly
+      // dream results). The first occurrence replayed an idea already shown.
       const idx = this.lastActivityRaw === null ? -1
-        : entries.findIndex((e: any) => e.raw === this.lastActivityRaw);
+        : entries.map((e: any) => e.raw).lastIndexOf(this.lastActivityRaw);
       // Not found (log rotated, or baseline was "empty"): still new, but capped
       // so a rotation cannot dump a burst of stale-looking entries at once.
       const fresh = (idx >= 0 ? entries.slice(idx + 1) : entries).slice(-5);

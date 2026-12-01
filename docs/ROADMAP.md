@@ -441,8 +441,9 @@ What is still missing:
   `onMessage` branch, the purge confirmation, and `editLinked`'s rewrite of
   `~/.claude.json` against a temporary home. It found four real bugs on its first
   run (dash-prefixed searches, failed commands re-run through other interpreters,
-  Windows project keys, user/local scope confusion). Still untested: `Panel`,
-  `chooseDatabase`, the `.db` watcher and its debounce, and `postActivity`.
+  Windows project keys, user/local scope confusion). `editor/tests/watch.test.js`
+  covers the `.db` watcher (including the CPU-loop guard) and `postActivity` with
+  real files. Still untested: `Panel` and `chooseDatabase`.
 
 ## Phase 7 — Engineering maturity and the path to embedded use
 
