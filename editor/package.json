@@ -2,7 +2,7 @@
   "name": "hipercampo-viewer",
   "displayName": "%ext.displayName%",
   "description": "%ext.description%",
-  "version": "0.9.23",
+  "version": "0.9.24",
   "preview": true,
   "publisher": "armandojaleo",
   "license": "MIT",

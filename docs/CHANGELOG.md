@@ -5,6 +5,23 @@ All notable changes to this project are documented here. Format loosely based on
 
 ## [Unreleased]
 
+### Fixed — viewer (extension v0.9.24), found by adversarial tests
+- **Below ~340px the whole panel scrolled sideways**, with ordinary data: 37px at
+  300px, about the usual width of VS Code's side bar. The search box kept its
+  natural width inside the flex row and pushed the mode selector out.
+- **The Ideas headline was escaped twice**: an apostrophe read as `didn&#39;t`, an
+  ampersand as `&amp;`. The card's text was escaped, then the whole sentence again.
+- A stale MCP server's version string was written into the Status panel unescaped.
+- A log action named like an `Object` key (`constructor`, `toString`) painted
+  native code into its colour style. Cosmetic, and only possible with a hand-made
+  log line.
+- New `editor/tests/e2e/adversarial.spec.js` (23 tests): markup in every text field
+  of every panel, text that must read exactly as written, partial CLI answers,
+  prototype-named keys, and a narrow side bar. Each fix was seen failing first.
+  `viewer.js` line coverage 77.1% → 81.3%. What it deliberately does not test:
+  numeric fields (ids, pids, counts) are interpolated raw because the CLI types
+  them, and `null` entries inside arrays, which the CLI cannot emit.
+
 ### Fixed — viewer (extension v0.9.23)
 - **The Facts and Ideas tabs showed every context's, even with the list filtered
   to this project.** 0.9.22 made the viewer open on the workspace's own context,

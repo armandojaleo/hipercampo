@@ -416,8 +416,11 @@ panel silently**: no test on either side sees it, the value just renders empty.
 
 What exists now: `tests/contracts/test_viewer_json.py` binds the field names the
 viewer reads against what the CLI emits, for all six payloads (`status`, `tokens`,
-`projects`, `log`, `graph`, `facts`), and three Playwright end-to-end tests gate
-viewer releases.
+`projects`, `log`, `graph`, `facts`), and 38 Playwright end-to-end tests gate
+viewer releases (2026-12-01), 23 of them adversarial: hostile markup in every text
+field, text that must read as written, partial CLI answers, and a 240–300px side
+bar. They found four real defects on their first run. `viewer.js` line coverage is
+81.3% (`npm run coverage`).
 
 - 🟢 **The extension host (`src/*.ts`) has a first contract test (2026-08-13),
   `editor/tests/extension.test.js`, wired into `npm test`/CI.** It mocks `vscode`
@@ -430,9 +433,10 @@ viewer releases.
 
 What is still missing:
 
-- ⚪ **Behaviour, not just field names.** The contract tests prove the keys line up;
+- 🟡 **Behaviour, not just field names.** The contract tests prove the keys line up;
   they say nothing about whether the panel *renders* correctly. That is the
-  Playwright side, and three tests is thin for 1806 lines.
+  Playwright side: 38 tests now, 81.3% of `viewer.js` lines executed — executed,
+  not necessarily asserted.
 - ⚪ **Most of the extension host is still untested.** The new contract test closes
   the specific path-passing trap; `Panel`/`chooseDatabase`/`editLinked` and the
   remaining `onMessage` branches (`mutate`, `reclassify`, `backup`, `kill-server`,

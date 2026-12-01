@@ -1033,7 +1033,7 @@
             + `title="${p.stale ? L.reiniciarActualizar : L.matarServidor}">`
             + `${p.stale ? "↻" : "✕"}</button>`;
           const aviso = p.stale
-            ? ` <span class="sbadge-old" title="${L.sMcpViejoAviso}">${L.sMcpViejo(p.version)}</span>`
+            ? ` <span class="sbadge-old" title="${L.sMcpViejoAviso}">${L.sMcpViejo(esc(p.version || ""))}</span>`
             : "";
           return fila(`· ${quien}${aviso}`,
             `${L.sDesde(p.arranque ? fecha(p.arranque) : "?")} · pid ${p.pid} ${cerrar}`);
@@ -1142,7 +1142,9 @@
       return;
     }
     c.innerHTML = ent.map((e) => {
-      const col = LOG_COL[e.action] || "var(--vscode-descriptionForeground)";
+      // Own keys only: "constructor" would otherwise inherit Object's.
+      const col = (Object.hasOwn(LOG_COL, e.action) && LOG_COL[e.action])
+        || "var(--vscode-descriptionForeground)";
       const hora = (e.ts || "").slice(11);
       return `<div class="lrow"><span class="ltime">${esc(hora)}</span>`
         + `<span class="lact" style="color:${col};border-color:${col}">${esc(e.action || "?")}</span>`
@@ -1184,7 +1186,8 @@
     };
     c.innerHTML = `<p class="hint">${L.ideasIntro}</p>` + br.map((b) =>
       `<div class="idea">`
-      + `<div class="idea-h">💡 ${esc(L.ideasHipotesis(corta(b.a, 70), corta(b.b, 70), corta(b.via, 70)))}</div>`
+      // corta() already escapes: escaping the sentence again showed "didn&#39;t".
+      + `<div class="idea-h">💡 ${L.ideasHipotesis(corta(b.a, 70), corta(b.b, 70), corta(b.via, 70))}</div>`
       + `<div class="idea-pair">`
       + `<span class="idea-node">#${b.a_id} ${corta(b.a, 220)}</span>`
       + `<span class="idea-node">#${b.b_id} ${corta(b.b, 220)}</span></div>`

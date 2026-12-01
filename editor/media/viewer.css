@@ -22,6 +22,7 @@ header {
 
 #q {
   flex: 1;
+  min-width: 0;            /* an input keeps its intrinsic width in flex: below ~340px it pushed #mode out */
   padding: 6px 10px;
   color: var(--vscode-input-foreground);
   background: var(--vscode-input-background);
