@@ -228,7 +228,22 @@ registros de Claude Code (`python scripts/session_cost.py`):
 
 La mayor parte es lectura de caché, que se cobra más barata, así que son tokens
 leídos y no dinero. Aun así, la salida es **abrir una sesión nueva**, que vuelve a la
-base de unos 40k. Eso solo compensa si no se pierde nada, así que hipercampo participa
+base de unos 40k. Reproduciendo 4 sesiones largas reales (28,7M tokens leídos) como si
+cada una se hubiera cortado al llegar a un tamaño de contexto y retomado desde el
+marcapáginas de 250 tokens
+(`python scripts/session_cost.py --min-calls 40 --cut 80000 100000 120000`):
+
+| cortar a | tokens leídos | ahorro |
+|---:|---:|---:|
+| 80k | 18,5M | **36%** |
+| 100k | 21,1M | **27%** |
+| 120k | 24,0M | 16% |
+
+Es una **cota superior**, y N=4 sesiones de un solo usuario: se reproduce el
+crecimiento real entre llamadas, pero no que la sesión retomada vuelva a leer los
+ficheros que necesita, y si el trabajo retomado sale igual de bien aún no está medido.
+
+Eso solo compensa si no se pierde nada, así que hipercampo participa
 en toda la vida de una sesión, no solo en cada turno:
 
 ```

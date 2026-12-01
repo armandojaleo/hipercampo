@@ -61,11 +61,39 @@ def context_per_call(path: str) -> list[int]:
     return out
 
 
+def replay_with_cuts(ctx: list[int], threshold: int, bookmark: int) -> dict:
+    """Replay a REAL per-call context series as if the session had been cut
+    whenever a call reached `threshold`, and resumed from a bookmark.
+
+    What is real: each call's growth over the previous one (the work done).
+    What is modelled: after a cut, the carried-over history is replaced by a
+    fresh session's base (the series' first call) plus the bookmark. Never
+    below a fresh session, even when the real series drops (compaction).
+    What it does NOT say: whether the resumed work goes as well. That needs
+    real runs, not a replay.
+    """
+    if not ctx:
+        return {"calls": [], "cuts": 0, "total": 0, "real_total": 0}
+    base = ctx[0]
+    calls, cuts = [ctx[0]], 0
+    for prev, cur in zip(ctx, ctx[1:], strict=False):
+        start = calls[-1]
+        if start >= threshold:                    # cut: a new session picks up
+            start, cuts = base + bookmark, cuts + 1
+        calls.append(max(base, start + (cur - prev)))
+    return {"calls": calls, "cuts": cuts, "total": sum(calls), "real_total": sum(ctx)}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
     ap.add_argument("--dir", default=_default_dir())
     ap.add_argument("--last", type=int, default=10, help="most recent sessions")
     ap.add_argument("--min-calls", type=int, default=10)
+    ap.add_argument("--cut", type=int, nargs="*", metavar="TOKENS",
+                    help="replay each session cut at these context sizes "
+                         "(e.g. --cut 80000 100000 120000)")
+    ap.add_argument("--bookmark", type=int, default=250,
+                    help="bookmark size injected on resume (CHECKPOINT_BUDGET)")
     args = ap.parse_args(argv)
 
     files = sorted(glob.glob(os.path.join(args.dir, "*.jsonl")), key=os.path.getmtime)
@@ -74,12 +102,25 @@ def main(argv=None) -> int:
         return 1
     print(f"{'session':10} {'calls':>5} {'first':>8} {'last':>8} {'growth':>7} "
           f"{'total read':>11}")
+    kept = []
     for path in files[-args.last:]:
         ctx = context_per_call(path)
         if len(ctx) < args.min_calls:
             continue
+        kept.append(ctx)
         print(f"{os.path.basename(path)[:8]:10} {len(ctx):5d} {ctx[0]:8d} "
               f"{ctx[-1]:8d} {ctx[-1] / max(ctx[0], 1):6.1f}x {sum(ctx):11d}")
+    if args.cut and kept:
+        real = sum(sum(c) for c in kept)
+        print(f"\ncut and resume with a {args.bookmark}-token bookmark "
+              f"(N={len(kept)} real sessions, {real:,} tokens read):")
+        for t in args.cut:
+            runs = [replay_with_cuts(c, t, args.bookmark) for c in kept]
+            total = sum(r["total"] for r in runs)
+            print(f"  cut at {t:>7,}: {total:>12,} read  "
+                  f"saving {1 - total / real:5.1%}  ({sum(r['cuts'] for r in runs)} cuts)")
+        print("  UPPER BOUND: the resumed session's re-reading of files is not in the\n"
+              "  replay, nor whether the work goes as well. Tokens read, not money.")
     return 0
 
 

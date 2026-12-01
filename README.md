@@ -284,7 +284,19 @@ transcripts (`python scripts/session_cost.py`):
 
 Most of that is a cache read, billed cheaper, so these are tokens read, not money.
 Still, the way out is to **start a new session**, which drops back to the ~40k
-baseline. That is only worth it if nothing is lost, so hipercampo takes part in the
+baseline. Replaying 4 real long sessions (28.7M tokens read) as if each had been cut
+at a context size and resumed from the 250-token bookmark
+(`python scripts/session_cost.py --min-calls 40 --cut 80000 100000 120000`):
+
+| cut at | tokens read | saving |
+|---:|---:|---:|
+| 80k | 18.5M | **36%** |
+| 100k | 21.1M | **27%** |
+| 120k | 24.0M | 16% |
+
+An **upper bound**, and N=4 sessions of one user: the real growth between calls is
+replayed, but the resumed session re-reading files it needs is not, and whether the
+resumed work goes as well is not measured yet. That is only worth it if nothing is lost, so hipercampo takes part in the
 whole life of a session, not just in each turn:
 
 ```
