@@ -33,26 +33,19 @@ Con eso, el workflow de abajo publica solo.
 
 ## Publicar una versión
 
-El workflow `.github/workflows/vsix.yml` publica al empujar un tag `viewer-vX.Y.Z`:
+El workflow `.github/workflows/vsix.yml` se ejecuta al empujar un tag `viewer-vX.Y.Z`:
 
 ```bash
 # la versión del tag debe coincidir con editor/package.json
-git tag -a viewer-v0.9.19 -m "hipercampo viewer 0.9.19"
-git push origin viewer-v0.9.19
+git tag -a viewer-v0.9.23 -m "hipercampo viewer 0.9.23"
+git push origin viewer-v0.9.23
 ```
 
-Comprueba la versión: el tag debe coincidir con `editor/package.json`.
-
-Antes de la primera publicación, confirma que existen el publisher `armandojaleo` y
-el secreto de Actions (GitHub muestra el nombre, nunca el valor):
-
-```bash
-gh secret list --app actions
-```
-
-La salida debe incluir `VSCE_PAT`. Si no aparece, añádelo en **Settings → Secrets and
-variables → Actions** antes de crear el tag. El workflow compila, ejecuta los contratos
-de localización y los tests Playwright en Chromium antes de publicar.
+Instala las dependencias bloqueadas, compila, ejecuta los contratos de localización y
+los tests Playwright en Chromium, comprueba la versión del tag, empaqueta el `.vsix` y
+**lo adjunta a la release de GitHub de ese tag** (la crea si no existe). **No** publica
+en el Marketplace: descarga el `.vsix` de la release y súbelo a mano. No necesita
+ningún secreto.
 
 ## Publicar a mano (sin workflow)
 

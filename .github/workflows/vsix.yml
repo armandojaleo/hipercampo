@@ -1,18 +1,21 @@
-name: Publish viewer (VS Code Marketplace)
+name: Package viewer (.vsix on the GitHub release)
 
-# Publishes the editor/ extension to the Marketplace when a viewer-vX.Y.Z tag is
-# pushed. Requires the VSCE_PAT secret (see editor/PUBLISHING.md); without it, nothing.
+# On a viewer-vX.Y.Z tag: test the editor/ extension, package it and attach the
+# .vsix to that tag's GitHub release. It does NOT publish to the Marketplace: the
+# owner uploads the .vsix there by hand (editor/PUBLISHING.md, "Simplest path").
+# It used to publish with a VSCE_PAT secret the repository never had, so every
+# viewer tag ended in a red run (first seen with viewer-v0.9.22).
 on:
   push:
     tags: ["viewer-v*"]
 
-# Least privilege: publishing to the Marketplace uses VSCE_PAT, never GITHUB_TOKEN,
-# so the token needs nothing beyond reading the checkout.
+# Attaching an asset to a release needs write access to the repository contents;
+# nothing else.
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  publish:
+  package:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -39,16 +42,19 @@ jobs:
           echo "tag=$TAG  package.json=$PKG"
           test "$TAG" = "$PKG" || { echo "::error::tag ($TAG) does not match package.json ($PKG)"; exit 1; }
 
-      - name: Publish to the Marketplace
+      - name: Package the .vsix
+        run: npx --yes @vscode/vsce@3.9.2 package
+
+      - name: Attach it to the tag's GitHub release
         env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -z "$VSCE_PAT" ]; then
-            echo "::error::VSCE_PAT secret is missing (see editor/PUBLISHING.md)"; exit 1
+          VSIX="hipercampo-viewer-${GITHUB_REF_NAME#viewer-v}.vsix"
+          test -f "$VSIX" || { echo "::error::$VSIX was not produced"; exit 1; }
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --prerelease \
+              --title "hipercampo viewer ${GITHUB_REF_NAME#viewer-v}" \
+              --notes "VS Code viewer ${GITHUB_REF_NAME#viewer-v}. Install from the Marketplace (armandojaleo.hipercampo-viewer) or with: code --install-extension $VSIX"
           fi
-          # No `-p "$VSCE_PAT"`: vsce reads the token from the VSCE_PAT environment
-          # variable on its own. Passing it as an argument put the secret in the
-          # process argv, where any other process on the runner can read it — and it
-          # would land in a trace if anyone ever adds `set -x`. The env var is
-          # already there; the flag only added exposure.
-          npx --yes @vscode/vsce@3.9.2 publish
+          gh release upload "$GITHUB_REF_NAME" "$VSIX" --clobber
+          echo "::notice::$VSIX attached to release $GITHUB_REF_NAME; upload it to the Marketplace by hand"

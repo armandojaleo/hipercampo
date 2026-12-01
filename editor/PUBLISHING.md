@@ -32,27 +32,19 @@ Actions) rather than a static PAT.
 
 ## Automated release
 
-The `.github/workflows/vsix.yml` workflow publishes tags shaped as `viewer-vX.Y.Z`.
+The `.github/workflows/vsix.yml` workflow runs on tags shaped as `viewer-vX.Y.Z`.
 The tag must exactly match `editor/package.json`:
 
 ```bash
-git tag -a viewer-v0.9.19 -m "hipercampo viewer 0.9.19"
-git push origin viewer-v0.9.19
+git tag -a viewer-v0.9.23 -m "hipercampo viewer 0.9.23"
+git push origin viewer-v0.9.23
 ```
 
-Before publishing, the workflow installs locked dependencies, compiles TypeScript, runs
-the localization/icon contract and Playwright webview tests in Chromium, checks the tag
-version and only then calls `vsce publish`.
-
-For the first Marketplace release, confirm the publisher and secret before tagging:
-
-```bash
-gh secret list --app actions
-```
-
-GitHub only exposes the secret name, not its value. If the command returns nothing, add
-the token in **Settings → Secrets and variables → Actions**. A missing publisher or
-secret is not recoverable inside the workflow; fix it first, then create the tag.
+It installs locked dependencies, compiles TypeScript, runs the localization/icon
+contract and Playwright webview tests in Chromium, checks the tag version, packages
+the `.vsix` and **attaches it to that tag's GitHub release** (creating the release if
+there is none). It does **not** publish to the Marketplace: download the `.vsix` from
+the release and upload it by hand ("Simplest path" above). It needs no secret.
 
 ## Build and inspect locally
 
