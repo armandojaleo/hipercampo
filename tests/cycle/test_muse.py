@@ -80,6 +80,47 @@ def test_muse_revives_dormant_memory():
     _clean()
 
 
+_UNRELATED = [
+    "We deploy the API to Fly.io in the Frankfurt region.",
+    "The mobile app is written in Flutter so one team ships both iOS and Android.",
+    "Background jobs run on Celery with Redis as the broker.",
+    "The design system uses Inter for text and a 4-pixel spacing grid.",
+    "Invoices are generated as PDFs with WeasyPrint from HTML templates.",
+    "Logs are kept 30 days in Loki, then deleted for GDPR reasons.",
+    "The weekly release goes out on Tuesdays after the QA sign-off.",
+    "Search is served by Meilisearch, reindexed by a worker after each write.",
+    "Translations are managed in Weblate by volunteers.",
+    "The public status page is hosted on Instatus, separate from our infra.",
+]
+
+
+def test_knn_map_links_are_not_associations():
+    # knn links are the navigation MAP: every write links its 4 nearest, even
+    # at noise-level similarity. Treating them as associations made muse offer
+    # "indirect connections" between unrelated facts (Flutter -> Celery) and
+    # wake dormant memories through them. Measured 2026-12-01.
+    hc = _open()
+    for t in _UNRELATED:
+        hc.remember(t, 0.6)
+    knn = [e for e in hc.store.links_dump(include_proposed=False) if e["type"] == "knn"]
+    assert knn, "precondition: the map exists"
+    for e in knn:
+        assert e["dst"] not in dict(hc.store.neighbors(e["src"])) or any(
+            o["type"] != "knn" for o in hc.store.links_dump(include_proposed=False)
+            if {o["src"], o["dst"]} == {e["src"], e["dst"]}), e
+    _clean()
+
+
+def test_muse_offers_no_indirect_link_between_unrelated_facts():
+    hc = _open()
+    for t in _UNRELATED:
+        hc.remember(t, 0.6)
+    ideas = hc.muse("The mobile app is written in Flutter so one team ships both "
+                    "iOS and Android.", k=3)
+    assert not [i for i in ideas if i["via"] == "indirect association"], ideas
+    _clean()
+
+
 def test_muse_with_empty_query():
     hc = _open()
     hc.remember("algo cualquiera", 0.5)

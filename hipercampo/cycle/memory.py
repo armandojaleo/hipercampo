@@ -535,12 +535,16 @@ class Hipercampo:
         which one person's memory always does — the association graph
         saturates, so the spread reaches everything and only adds noise.
 
-        The graph itself is NOT wasted: it is what `muse` runs on, where the
-        indirect connection IS the product. On that same real corpus muse
-        returned 11 ideas, every one of them through an indirect
-        association, in 4 of 5 queries. So association earns its place in
-        muse, not in recall, and this default now says so instead of the
-        README claiming it twice.
+        The graph is what `muse` runs on, where the indirect connection IS
+        the product. An earlier note here counted 11 muse ideas "through an
+        indirect association" on that corpus as evidence; on 2026-12-01 it
+        turned out muse was walking the knn navigation MAP as if it were
+        association (every write links its 4 nearest, even at noise level),
+        so those ideas are not evidence. Measured after excluding the map:
+        10 questions about other facts went from waking all 10 dormant
+        memories and offering 30 "indirect" ideas to waking 1 and offering
+        1. Whether real associations are dense enough for muse to earn its
+        place is open: 50 short project facts formed only 2 such links.
         Can return an EMPTY LIST if nothing clears the minimum relevance
         threshold (knowing how to say "I don't know" avoids reinforcing
         false positives from noise). By default it does NOT return history
@@ -1077,7 +1081,10 @@ class Hipercampo:
         # ONE query for the whole neighborhood. It used to fire one per
         # memory (with its own UNION and dedup), so dreaming cost N queries
         # before even starting to look for open wedges.
-        neigh_w = self.store.neighbors_all(ids=by_id.keys())
+        # Dream may walk the knn map too: it only PROPOSES (status 'proposed',
+        # never propagated until accepted) and filters each pair by its own
+        # similarity. Muse and recall do not: there the map read as evidence.
+        neigh_w = self.store.neighbors_all(ids=by_id.keys(), include_map=True)
         neigh = {mid: list(ns.keys()) for mid, ns in neigh_w.items()}
         linked = set()
         for x, ns in neigh.items():

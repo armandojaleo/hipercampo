@@ -43,6 +43,17 @@ All notable changes to this project are documented here. Format loosely based on
   26k and read as a saving on the session; it is not).
 
 ### Fixed
+- **`muse` walked the navigation map as if it were association, and undid
+  forgetting.** knn links are the map (every write links its 4 nearest, even at
+  noise-level similarity); `neighbors()` did not filter them, so muse offered
+  "indirect connections" between unrelated facts (Flutter → Celery) and woke the
+  dormant memories it reached. Measured on 20 facts, 10 dormant: 10 questions about
+  other facts **woke all 10 and offered 30 "indirect" ideas; now 1 and 1**. Muse,
+  recall with hops and consolidation no longer walk the map; dream still may, since
+  it only proposes and filters each pair. Retrieving a dormant memory asked for
+  directly is unchanged (9/10). Open: 50 short project facts formed only 2 real
+  association links, so muse's indirect path rarely exists yet. Found because a
+  human asked what muse is for.
 - **The injection budget overran tight budgets under tiktoken (30 → 32).** The
   always-included header was not counted against the omission notice's reserve; a
   short notice is now used when the long one cannot fit. One CI cell installs

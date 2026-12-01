@@ -748,11 +748,15 @@ class Store:
         statuses = ("confirmed", "proposed") if include_proposed else ("confirmed",)
         marks = ",".join("?" * len(statuses))
         ns_marks = ",".join("?" * len(self._read_ns))
+        # knn links are the navigation MAP (every write links its nearest, even
+        # at noise-level similarity), not evidence of association. Propagating
+        # through them made muse offer links between unrelated facts and wake
+        # dormant memories through them (measured 2026-12-01).
         rows = self.db.execute(
             f"SELECT dst, weight FROM links WHERE src=? AND namespace IN ({ns_marks}) "
-            f"  AND status IN ({marks}) "
+            f"  AND status IN ({marks}) AND type != 'knn' "
             f"UNION SELECT src, weight FROM links WHERE dst=? AND namespace IN ({ns_marks}) "
-            f"  AND status IN ({marks})",
+            f"  AND status IN ({marks}) AND type != 'knn'",
             (mem_id, *self._read_ns, *statuses, mem_id, *self._read_ns, *statuses),
         ).fetchall()
         # One neighbor, ONCE: if a pair is joined by two links (one in each
@@ -765,8 +769,8 @@ class Store:
                 best[dst] = w
         return list(best.items())
 
-    def neighbors_all(self, ids=None, include_proposed: bool = False
-                      ) -> dict[int, dict[int, float]]:
+    def neighbors_all(self, ids=None, include_proposed: bool = False,
+                      include_map: bool = False) -> dict[int, dict[int, float]]:
         """Neighbors of ALL readable memories, in ONE query: {id: {neighbor: weight}}.
 
         Same semantics as `neighbors` (only confirmed links unless
@@ -779,7 +783,10 @@ class Store:
         ns_marks = ",".join("?" * len(self._read_ns))
         rows = self.db.execute(
             f"SELECT src, dst, weight FROM links WHERE namespace IN ({ns_marks}) "
-            f"AND status IN ({marks})",
+            f"AND status IN ({marks})"
+            # the knn map is not evidence; only dream, which PROPOSES and
+            # filters each pair by its own similarity, may walk it
+            + ("" if include_map else " AND type != 'knn'"),
             (*self._read_ns, *statuses)).fetchall()
         allowed = None if ids is None else set(ids)
         out: dict[int, dict[int, float]] = {}
