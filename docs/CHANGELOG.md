@@ -42,6 +42,20 @@ All notable changes to this project are documented here. Format loosely based on
   tiktoken: ~33k tokens per 30 turns of hipercampo's own overhead (the README said
   26k and read as a saving on the session; it is not).
 
+### Added — two memories sharing a rare name are associated
+- Short facts that share only a proper name or an identifier ("dashboard named
+  Atlas" / "Atlas is refreshed every Monday") sat far below the similarity
+  threshold, so muse's indirect path did not exist. `core/entities.py` recognises
+  an entity by its SHAPE (capitalised mid-sentence, or letters mixed with digits or
+  `#_-.`) and links the pair (`type="entity"`, weight 0.9) unless the name is
+  already in more than 3 other memories. Measured, one fresh database per question
+  and method: on 5 chains **written after the weight was chosen**, recall or muse
+  answered 3/5 → **5/5** (muse alone 0/5 → 2/5); on the 5 chains it was tuned on,
+  2/5 → 4/5. Cost: on 20 unrelated facts one entity link formed ("API") and muse
+  offered 4 "indirect" ideas instead of 1. Blind spot, stated: a lowercase plain
+  name ("kestrel") is not caught. Existing memories get no entity links until they
+  are re-linked.
+
 ### Fixed
 - **`muse` walked the navigation map as if it were association, and undid
   forgetting.** knn links are the map (every write links its 4 nearest, even at

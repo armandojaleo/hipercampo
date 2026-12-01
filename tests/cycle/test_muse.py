@@ -121,6 +121,34 @@ def test_muse_offers_no_indirect_link_between_unrelated_facts():
     _clean()
 
 
+def test_a_shared_rare_name_links_two_memories_and_muse_follows_it():
+    # Two short facts that share only a proper name stayed unlinked (the
+    # similarity threshold is high for short sentences), so muse's indirect
+    # path did not exist: 50 project facts formed 2 links. A shared entity
+    # (capitalised mid-sentence, or an identifier) now links them.
+    hc = _open()
+    for t in _UNRELATED:
+        hc.remember(t, 0.6)
+    a = hc.remember("Customer churn reports come from the dashboard named Atlas.", 0.6)["id"]
+    b = hc.remember("Atlas is refreshed every Monday at 06:00.", 0.6)["id"]
+    links = [e for e in hc.store.links_dump(include_proposed=False)
+             if {e["src"], e["dst"]} == {a, b} and e["type"] != "knn"]
+    assert [e for e in links if e["type"] == "entity"], links
+    ideas = hc.muse("how fresh are the churn reports?", k=3)
+    assert any("Monday" in i["text"] for i in ideas), ideas
+    _clean()
+
+
+def test_common_words_do_not_make_entity_links():
+    hc = _open()
+    hc.remember("The billing service sends a report every day.", 0.6)
+    hc.remember("The search service keeps a small cache in memory.", 0.6)
+    ents = [e for e in hc.store.links_dump(include_proposed=False)
+            if e["type"] == "entity"]
+    assert not ents, ents
+    _clean()
+
+
 def test_muse_with_empty_query():
     hc = _open()
     hc.remember("algo cualquiera", 0.5)

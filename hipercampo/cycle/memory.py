@@ -26,6 +26,7 @@ import numpy as np
 from ..support import audit, budget, config
 from ..core.atomize import atomize
 from ..core.encoder import encode_text, semantic_active
+from ..core.entities import entities, words
 from ..support.safety import redact_secrets, scan_injection, scan_secrets
 from ..storage.store import Store
 from ..core.surprise import SurpriseModel
@@ -36,7 +37,8 @@ from .tuning import (
     NOVELTY_WRITE_THRESHOLD, SUPERSEDE_HINT_SIMILARITY, SUPERSEDED_RECALL_PENALTY,
     MIN_RECALL_SCORE, ANSWER_MIN_SCORE, RECALL_Z, ANSWER_MIN_SCORE_SEM, RECALL_Z_SEM,
     NOISE_MIN_N, GATE_ENABLED, REINFORCE_MIN_SCORE, UPDATE_MIN_SIMILARITY,
-    LINK_SIMILARITY, NAV_WRITE_NEIGHBORS, NAV_WRITE_MIN_MEMORIES, CONSOLIDATE_SIMILARITY,
+    LINK_SIMILARITY, ENTITY_LINK_WEIGHT, ENTITY_MAX_DF,
+    NAV_WRITE_NEIGHBORS, NAV_WRITE_MIN_MEMORIES, CONSOLIDATE_SIMILARITY,
     DECAY_HALF_LIFE_DAYS, FORGET_STRENGTH_FLOOR, RETENTION_FLOOR, UTILITY_CAP,
     DREAM_LOW, DREAM_HIGH, DREAM_IDEAL, MIN_MUSE_GAIN, MUSE_DORMANT_FLOOR,
     MAX_TEXT_LEN, MAX_MEMORIES, REDACT_SECRETS, AUTOSLEEP_EVERY,
@@ -389,6 +391,7 @@ class Hipercampo:
                     self.store.link(mem_id, row["id"], weight=float(sims_act[i]),
                                     type="lexical")
                     n_links += 1
+            n_links += self._link_entities(mem_id, text, actives, evicted)
             n_knn = 0
             if NAV_WRITE_NEIGHBORS and len(actives) >= NAV_WRITE_MIN_MEMORIES:
                 now = time.time()
@@ -979,6 +982,34 @@ class Hipercampo:
                   vacuum=vacuum or None, ids=",".join(map(str, chosen)))
         return {"purged": len(chosen), "ids": chosen, "vacuum": vacuum,
                 "note": "physical and irreversible deletion; no longer in the file"}
+
+    def _link_entities(self, mem_id: int, text: str, actives: list, evicted) -> int:
+        """Associate the new memory with those sharing a RARE name with it
+        (see core/entities.py). A name counts when it is entity-shaped in
+        either text and present in the other; one already in more than
+        ENTITY_MAX_DF memories is not rare and links nothing."""
+        new_words, new_ents = words(text), entities(text)
+        if not new_words:
+            return 0
+        shared_by: dict[int, set] = {}
+        df: dict[str, int] = {}
+        for row in actives:
+            if row["id"] in (evicted, mem_id):
+                continue
+            common = new_words & words(row["text"])
+            if not common:
+                continue
+            for t in common:
+                df[t] = df.get(t, 0) + 1
+            hit = (new_ents & common) | (entities(row["text"]) & common)
+            if hit:
+                shared_by[row["id"]] = hit
+        n = 0
+        for rid, toks in shared_by.items():
+            if any(df[t] <= ENTITY_MAX_DF for t in toks):
+                self.store.link(mem_id, rid, weight=ENTITY_LINK_WEIGHT, type="entity")
+                n += 1
+        return n
 
     # 5 · INSPIRING RECALL --------------------------------------------------
     @resilient

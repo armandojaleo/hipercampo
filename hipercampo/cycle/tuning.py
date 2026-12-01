@@ -95,6 +95,12 @@ GATE_ENABLED = True
 REINFORCE_MIN_SCORE = 0.10       # only reinforce what's clearly relevant (not a graze)
 UPDATE_MIN_SIMILARITY = 0.60     # hc_update won't replace without a match this good
 LINK_SIMILARITY = 0.58           # create an association between memories this similar
+# Two memories sharing a rare NAME (core/entities.py) are associated even when
+# far below LINK_SIMILARITY: short facts sharing only "Orion" never linked, and
+# 50 project facts formed 2 links (2026-12-01). A name already in more than
+# ENTITY_MAX_DF other memories is no longer rare and links nothing.
+ENTITY_LINK_WEIGHT = 0.9
+ENTITY_MAX_DF = 3
 NAV_WRITE_NEIGHBORS = 4           # incremental knn per write (map, not evidence)
 NAV_WRITE_MIN_MEMORIES = 6        # before this, don't close small creative wedges
 CONSOLIDATE_SIMILARITY = 0.60    # fuse episodes this similar
