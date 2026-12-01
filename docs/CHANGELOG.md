@@ -5,6 +5,29 @@ All notable changes to this project are documented here. Format loosely based on
 
 ## [Unreleased]
 
+### Changed — `hc_recall` answers paraphrases (response shape: new optional fields)
+- **An explicit `hc_recall` no longer returns `[]` when the gate abstains: it returns
+  the best candidates flagged `low_confidence: true` with a `note`, unreinforced.**
+  Measured with the new `scripts/remembers.py` (two real MCP server processes, N=20
+  facts + 10 unrelated questions): paraphrased questions went from hit@3 0.05 → 0.75
+  (lexical) and 0.40 → 0.90 (semantic); confident false recall stays 0.00. The cost:
+  every unrelated question now gets flagged candidates the model has to reject —
+  whether it does is not measured yet. The gate's floor (0.19) sat above 19 of 20
+  paraphrases; no scalar floor separates them from unrelated queries (same lesson as
+  LongMemEval), so the explicit question hands the judgement to the model instead.
+  `Hipercampo.recall()` and the hook keep abstaining by default
+  (`on_abstain="empty"`): unprompted, staying quiet is still right.
+- **The token bill (`scripts/tokens.py`) measures a seeded throwaway database**, not
+  the user's real one, and no longer crashes on a Windows console. Re-measured with
+  tiktoken: ~33k tokens per 30 turns of hipercampo's own overhead (the README said
+  26k and read as a saving on the session; it is not).
+
+### Fixed
+- **The injection budget overran tight budgets under tiktoken (30 → 32).** The
+  always-included header was not counted against the omission notice's reserve; a
+  short notice is now used when the long one cannot fit. One CI cell installs
+  tiktoken so this path can go red.
+
 ### Fixed — viewer (extension v0.9.22)
 - **The list opened on every project's memories, not this one's.** The viewer fetches
   all contexts and started with "all contexts" selected, so with many projects in one

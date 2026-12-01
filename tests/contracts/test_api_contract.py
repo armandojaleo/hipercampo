@@ -117,7 +117,8 @@ def test_hc_recall_mcp_exposes_nav_budget_and_passes_it_to_core():
         def __init__(self):
             self.calls = []
 
-        def recall(self, query, k=5, include_history=False, max_scan=None, nav=False):
+        def recall(self, query, k=5, include_history=False, max_scan=None, nav=False,
+                   on_abstain="empty"):
             self.calls.append({
                 "query": query,
                 "k": k,

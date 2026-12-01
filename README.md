@@ -189,18 +189,20 @@ kills the process, starts a **fresh** one on the same file and asks again (N=20,
 facts written by us, a database that holds only them: a mechanism check, not a
 benchmark):
 
-| asked with… | hit@1 | false recall (N=10 unrelated) |
-|---|:---:|:---:|
-| the stored wording (control) | **1.00** | 0.00 |
-| a paraphrase, lexical mode | **0.05** | 0.00 |
-| a paraphrase, `HIPERCAMPO_SEMANTIC=1` | 0.40 | 0.00 |
+| asked with… | hit@3 before | **hit@3 now** | hit@1 now | confident false recall |
+|---|:---:|:---:|:---:|:---:|
+| the stored wording (control) | 1.00 | **1.00** | 1.00 | 0.00 |
+| a paraphrase, lexical mode | 0.05 | **0.75** | 0.50 | 0.00 |
+| a paraphrase, `HIPERCAMPO_SEMANTIC=1` | 0.40 | **0.90** | 0.70 | 0.00 |
 
-Persistence across processes works. **Paraphrased questions mostly come back
-empty**, and it is the abstention gate, not the ranking: with the gate off, the
-right fact is in the top 3 for 15 of 20 (lexical). The paraphrases' best scores
-(0.07–0.22) sit under the 0.19 floor, which was calibrated on queries that share
-vocabulary with the memory. Same lesson as LongMemEval: no single score floor
-separates "real answer" from "unrelated" here. Open problem, stated.
+Persistence across processes works. Paraphrases used to come back **empty**: the
+abstention gate's floor (0.19) sat above 19 of 20 of them, while the ranking had the
+right fact in the top 3 for 15 of 20. No single score floor separates "real answer"
+from "unrelated" (same lesson as LongMemEval), so an explicit `hc_recall` now hands
+the judgement to the model: below the floor it returns the best candidates flagged
+`low_confidence`, unreinforced. **The cost, stated:** all 10 unrelated questions now
+get flagged candidates the model must reject — whether it does is not measured yet.
+The hook (unprompted) still abstains.
 
 ## Scale & latency (measured)
 

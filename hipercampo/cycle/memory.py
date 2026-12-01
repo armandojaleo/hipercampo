@@ -510,11 +510,20 @@ class Hipercampo:
     @resilient
     def recall(self, query: str, k: int = 5, hops: int = 0,
                include_history: bool = False, max_scan: int | None = None,
-               nav: bool | str = False) -> list[dict]:
+               nav: bool | str = False, on_abstain: str = "empty") -> list[dict]:
         """
-        Retrieves by similarity. Spreading activation is still available with
-        hops>=1, but it is OFF by default, and that default was measured
-        rather than assumed.
+        Retrieves by similarity.
+
+        on_abstain="candidates" is for an EXPLICIT question (the hc_recall
+        tool): when the gate would abstain, the best candidates come back
+        flagged `low_confidence` and unreinforced, and the model judges them.
+        Measured (scripts/remembers.py, N=20): paraphrased questions got hit@1
+        0.05 while the right fact was in the top 3 for 15 of 20 — the floor sat
+        above almost every paraphrase. The default stays "empty": unprompted
+        (the hook), staying quiet is still the right call.
+
+        Spreading activation is still available with hops>=1, but it is OFF
+        by default, and that default was measured rather than assumed.
 
         On a real 240-memory project context, propagation changed the top-5
         in 1 of 12 queries and surfaced something outside the direct top-20
@@ -685,6 +694,7 @@ class Hipercampo:
         # can fall below ANSWER_MIN_SCORE: only the BEST one has to justify
         # an answer.
         top = [(s, a, r, c) for s, a, r, c in scored[:k] if a >= MIN_RECALL_SCORE]
+        low_confidence = False
         if top:
             answer, diag = abstention_gate(direct, len(top), semantic_active())
             self.last_decision = dict(diag, query=query[:60], n=len(scored),
@@ -700,13 +710,17 @@ class Hipercampo:
                               best=round(diag["best"], 3),
                               threshold=round(diag["z_threshold"], 3),
                               noise=f"{diag['mu']:.3f}±{diag['sd']:.3f}")
-                top = []                              # abstain
+                if on_abstain == "candidates":
+                    low_confidence = True             # hand them over, flagged
+                else:
+                    top = []                          # abstain
         # Reinforce ONLY what's clearly relevant (not an incidental graze),
         # so false positives don't earn utility that would then
         # self-protect them. During PAUSE nothing is reinforced: reinforcing
         # also modifies the memory (strength and usage).
         try:
-            if not config.paused():
+            # A low-confidence candidate is never reinforced: it has not earned it.
+            if not config.paused() and not low_confidence:
                 self.store.touch([r["id"] for s, _, r, _ in top if s >= REINFORCE_MIN_SCORE])
         except sqlite3.Error as e:
             # Reinforcement is desirable, not essential: on a read-only (or
@@ -729,6 +743,10 @@ class Hipercampo:
                     "confidence": round(r["confidence"], 2),
                     "utility": round(self.utility(r), 2),
                     "score_components": {k: round(v, 3) for k, v in components.items()}}
+            if low_confidence:
+                item["low_confidence"] = True
+                item["note"] = ("Below the answer threshold: a candidate, not an "
+                                "answer. Use it only if it actually answers.")
             if recall_mode != "scan":
                 item["recall_mode"] = recall_mode
                 item["visited"] = nav_visits

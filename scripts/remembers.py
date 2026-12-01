@@ -157,6 +157,12 @@ def _texts(results) -> list[str]:
     return [str(r.get("text", "")) if isinstance(r, dict) else str(r) for r in results]
 
 
+def _low(results) -> bool:
+    """Did the server flag these as candidates below the answer threshold?"""
+    return (isinstance(results, list) and bool(results)
+            and all(isinstance(r, dict) and r.get("low_confidence") for r in results))
+
+
 def run(db: str) -> dict:
     s1 = Session(db)
     stored = 0
@@ -170,26 +176,34 @@ def run(db: str) -> dict:
         s1.close()
 
     s2 = Session(db)                                  # a new process: nothing in RAM
-    rows, h1, h3 = [], 0, 0
+    rows, h1, h3, sure = [], 0, 0, 0
     try:
         for _fact, question, key in FACTS:
-            texts = _texts(s2.call("hc_recall", query=question, k=3))
+            res = s2.call("hc_recall", query=question, k=3)
+            texts = _texts(res)
             rank = next((i + 1 for i, t in enumerate(texts) if key.lower() in t.lower()),
                         None)
+            low = _low(res)
             h1 += rank == 1
             h3 += rank is not None
-            rows.append({"question": question, "key": key, "rank": rank})
+            sure += rank is not None and not low
+            rows.append({"question": question, "key": key, "rank": rank,
+                         "low_confidence": low})
         # Control: ask with the stored wording itself. This isolates "did it
         # persist across processes" from "does it understand a paraphrase".
         control = 0
         for fact, _, key in FACTS:
             texts = _texts(s2.call("hc_recall", query=fact, k=1))
             control += bool(texts) and key.lower() in texts[0].lower()
-        false = []
+        # Unrelated questions. A CONFIDENT answer here is a false recall; a
+        # flagged candidate is the model's to reject, and is counted apart.
+        false, offered = [], 0
         for question in UNRELATED:
-            texts = _texts(s2.call("hc_recall", query=question, k=3))
-            if texts:
+            res = s2.call("hc_recall", query=question, k=3)
+            texts = _texts(res)
+            if texts and not _low(res):
                 false.append({"question": question, "got": texts[0][:80]})
+            offered += bool(texts) and _low(res)
     finally:
         s2.close()
 
@@ -199,7 +213,9 @@ def run(db: str) -> dict:
         "sessions": [{"pid": s1.pid, "stored": stored}, {"pid": s2.pid}],
         "control_hit_at_1": round(control / n, 3),
         "hit_at_1": round(h1 / n, 3), "hit_at_3": round(h3 / n, 3),
+        "confident_hit_at_3": round(sure / n, 3),
         "false_recall": round(len(false) / len(UNRELATED), 3),
+        "unrelated_offered_candidates": round(offered / len(UNRELATED), 3),
         "misses": [r for r in rows if r["rank"] is None],
         "false_hits": false, "detail": rows,
         "limits": "small N, facts written by us, database holds only them: "
@@ -217,13 +233,17 @@ def render(rep: dict) -> None:
     print(f"session 2 (pid {s2['pid']}): fresh process, paraphrased questions\n")
     for r in rep["detail"]:
         mark = f"#{r['rank']}" if r["rank"] else "MISS"
+        mark += "?" if r.get("low_confidence") else " "
         print(f"  {mark:>4}  {r['question']}")
     print(f"\n  control (stored wording)  hit@1 {rep['control_hit_at_1']:.2f}"
           "   <- persistence across processes")
     print(f"  paraphrased questions     hit@1 {rep['hit_at_1']:.2f}   "
           f"hit@3 {rep['hit_at_3']:.2f}   (N={rep['n_questions']})")
+    print(f"    of which confident (not '?')       hit@3 {rep['confident_hit_at_3']:.2f}")
     print(f"  false recall {rep['false_recall']:.2f}  "
-          f"(unrelated questions that still got an answer, N={rep['n_unrelated']})")
+          f"(unrelated questions answered CONFIDENTLY, N={rep['n_unrelated']})")
+    print(f"  unrelated questions offered flagged candidates: "
+          f"{rep['unrelated_offered_candidates']:.2f}  (the model must reject these)")
     for f in rep["false_hits"]:
         print(f"    - {f['question']!r} -> {f['got']!r}")
     print(f"\n  limits: {rep['limits']}\n")

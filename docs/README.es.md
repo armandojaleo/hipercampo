@@ -132,19 +132,21 @@ real, mata el proceso, arranca uno **nuevo** sobre el mismo fichero y vuelve a
 preguntar (N=20, hechos escritos por nosotros, una base que solo los contiene: una
 comprobación del mecanismo, no un benchmark):
 
-| preguntado con… | hit@1 | falso recuerdo (N=10 ajenas) |
-|---|:---:|:---:|
-| la redacción guardada (control) | **1.00** | 0.00 |
-| una paráfrasis, modo léxico | **0.05** | 0.00 |
-| una paráfrasis, `HIPERCAMPO_SEMANTIC=1` | 0.40 | 0.00 |
+| preguntado con… | hit@3 antes | **hit@3 ahora** | hit@1 ahora | falso recuerdo seguro |
+|---|:---:|:---:|:---:|:---:|
+| la redacción guardada (control) | 1.00 | **1.00** | 1.00 | 0.00 |
+| una paráfrasis, modo léxico | 0.05 | **0.75** | 0.50 | 0.00 |
+| una paráfrasis, `HIPERCAMPO_SEMANTIC=1` | 0.40 | **0.90** | 0.70 | 0.00 |
 
-La persistencia entre procesos funciona. **Las preguntas parafraseadas vuelven casi
-siempre vacías**, y es la puerta de abstención, no el ranking: sin la puerta, el
-hecho correcto está en el top 3 en 15 de 20 (léxico). Las mejores puntuaciones de
-las paráfrasis (0.07–0.22) quedan bajo el suelo de 0.19, calibrado con preguntas que
-comparten vocabulario con el recuerdo. La misma lección que LongMemEval: ningún
-suelo escalar separa aquí "respuesta real" de "no relacionado". Problema abierto,
-dicho.
+La persistencia entre procesos funciona. Las paráfrasis volvían **vacías**: el suelo
+de la puerta de abstención (0.19) quedaba por encima de 19 de 20, mientras el
+ranking tenía el hecho correcto en el top 3 en 15 de 20. Ningún suelo escalar separa
+"respuesta real" de "no relacionado" (la misma lección que LongMemEval), así que un
+`hc_recall` explícito ahora deja el juicio al modelo: bajo el suelo devuelve los
+mejores candidatos marcados `low_confidence`, sin reforzarlos. **El coste, dicho:**
+las 10 preguntas ajenas reciben ahora candidatos marcados que el modelo debe
+rechazar — si lo hace aún no está medido. El hook (sin que nadie pregunte) sigue
+absteniéndose.
 
 ## Escala y latencia (medido)
 
