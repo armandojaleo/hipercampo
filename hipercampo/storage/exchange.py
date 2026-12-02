@@ -60,6 +60,7 @@ WHAT THIS DOES NOT DO, and it matters:
 import base64
 import hashlib
 import json
+import math
 import os
 import sqlite3
 import sys
@@ -337,6 +338,26 @@ def _blob_ok(b64: Any) -> bool:
         return False
 
 
+_MEMORY_NUMBERS = ("novelty", "importance", "confidence", "strength", "access_count",
+                   "created", "last_access", "consolidated", "superseded", "dormant")
+
+
+def _numbers_ok(rec: dict, fields: tuple[str, ...]) -> bool:
+    """Every number that will be stored must BE a finite number, or absent.
+
+    SQLite keeps a string in a numeric column as TEXT, and the viewer receives
+    the row verbatim: an imported `access_count` of HTML rendered as live
+    markup. NaN (which json accepts) aborted the whole import on NOT NULL.
+    """
+    for f in fields:
+        v = rec.get(f)
+        if v is None:
+            continue
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+            return False
+    return True
+
+
 def _valid(rec: dict) -> bool:
     """Is this record safe to land, and is it what it says it is?
 
@@ -347,7 +368,9 @@ def _valid(rec: dict) -> bool:
     file point at the uid it claims, not at the one its content has.
     """
     ns = rec.get("namespace")
-    if not isinstance(ns, str) or not isinstance(rec.get("uid"), str):
+    if not isinstance(ns, str):
+        return False
+    if rec["t"] in ("memory", "fact") and not isinstance(rec.get("uid"), str):
         return False
     t = rec["t"]
     if t == "memory":
@@ -356,13 +379,25 @@ def _valid(rec: dict) -> bool:
             return False
         if rec.get("hv") is not None and not _blob_ok(rec["hv"]):
             return False
+        if not _numbers_ok(rec, _MEMORY_NUMBERS):
+            return False
         return memory_uid(ns, kind, text) == rec["uid"]
     if t == "fact":
+        if not isinstance(rec.get("fields"), dict):
+            return False
+        if not _numbers_ok(rec, ("valid_from", "valid_to")):
+            return False
+        if rec.get("source") is not None and not isinstance(rec["source"], str):
+            return False
         try:
             expected = fact_uid(ns, rec.get("fields"))
         except (TypeError, ValueError):
             return False
         return _blob_ok(rec.get("hv")) and expected == rec["uid"]
+    if t == "link":
+        return (isinstance(rec.get("src"), str) and isinstance(rec.get("dst"), str)
+                and _numbers_ok(rec, ("weight",))
+                and all(isinstance(rec.get(f, ""), str) for f in ("type", "status")))
     return True
 
 
@@ -398,7 +433,7 @@ def import_from(src: str, db_path: str, namespace: str | None = None,
     for rec in records:
         ns = rec.get("namespace", "default")
         if all_namespaces or ns == target:
-            if rec["t"] in ("memory", "fact") and not _valid(rec):
+            if rec["t"] in ("memory", "fact", "link") and not _valid(rec):
                 report["invalid"] += 1
                 continue
             wanted.append(rec)

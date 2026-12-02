@@ -421,6 +421,30 @@ def test_a_forged_uid_cannot_bury_a_different_memory():
     assert report["overwrites"] == [], report
 
 
+def test_fields_of_the_wrong_type_are_refused():
+    """SQLite keeps a string in an INTEGER column as TEXT, and the graph JSON
+    hands it to the viewer verbatim. An imported `access_count` of HTML
+    rendered as live markup in the panel (a full-viewport button turned a
+    click on Refresh into `forget`); `"fields": null` on a fact froze the
+    Facts tab and emptied the list for the session."""
+    _wipe()
+    text = "a note with a poisoned counter"
+    good = {"t": "memory", "uid": exchange.memory_uid(_NS, "episodic", text),
+            "text": text, "kind": "episodic", "namespace": _NS}
+    _write_log(dict(good, access_count='<button data-act="forget">x</button>'),
+               dict(good, importance="0.9x"),
+               dict(good, strength=float("nan")),
+               {"t": "fact", "uid": exchange.fact_uid(_NS, None), "namespace": _NS,
+                "fields": None, "hv": ""},
+               {"t": "link", "namespace": _NS, "src": good["uid"], "dst": good["uid"],
+                "weight": "<b>"})
+
+    report = exchange.import_from(_OUT, _B, namespace=_NS, dry_run=False)
+
+    assert report["invalid"] == 5, report
+    assert report["memories"]["new"] == 0, report
+
+
 def test_a_link_cannot_stitch_onto_another_context():
     """Endpoints resolve against every local memory, of every context. A link
     record of THIS context whose far end is another project's memory would be a
