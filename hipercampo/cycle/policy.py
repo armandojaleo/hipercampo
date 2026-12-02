@@ -20,6 +20,7 @@ Bilingual (ES/EN) lexical heuristics, no LLM or dependencies.
 import re
 
 from ..support import audit
+from ..support.safety import scan_injection
 
 # When NOBODY has asked, hipercampo only speaks up if relevance is high.
 # Volunteering a loose association out of nowhere is noise, not memory.
@@ -164,7 +165,9 @@ def _decide(hc, message: str, k: int = 3, max_scan: int | None = None,
                     "why": ("resembles an existing memory: could update it"
                             if p["score"] >= 0.12 else
                             "states something new about you or the project"),
-                    "candidate": {"id": p["id"], "text": p["text"]},
+                    "candidate": {"id": p["id"], "text": p["text"],
+                                  **({"untrusted": True} if scan_injection(p["text"])
+                                     else {})},
                     "suggestion": ("hc_update(memory_id=%d, new_text=...)" % p["id"]
                                    if p["score"] >= 0.12 else "hc_remember(text=...)"),
                     "surprise": round(surprise, 3)}
