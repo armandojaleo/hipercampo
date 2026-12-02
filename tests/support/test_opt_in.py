@@ -189,11 +189,11 @@ def test_a_registry_that_cannot_be_written_does_not_raise():
     original = config._projects_file
     config._projects_file = lambda: str(blocked)
     try:
-        # Asserting the return value alone would prove nothing: it echoes the
-        # requested state whether or not the write happened. What has to be checked
-        # is the observable consequence — no crash, and no registry.
-        assert config.set_project_enabled(str(base / "proj_a"), True) is True
-        assert config.enabled_projects() is None, "a failed write must not leave a registry"
+        # The return value is now the state READ BACK, not an echo of the request:
+        # the echo printed "enabled" for a write that never happened. And a path
+        # that exists but cannot be read is not "no registry": it fails closed.
+        assert config.set_project_enabled(str(base / "proj_a"), True) is False
+        assert config.project_enabled(str(base / "proj_a")) is False
     finally:
         config._projects_file = original
 

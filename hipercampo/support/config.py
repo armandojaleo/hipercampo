@@ -1,6 +1,9 @@
 """Shared configuration: where the memory lives."""
 
 import os
+import sys
+import time
+from contextlib import contextmanager
 
 
 def default_db() -> str:
@@ -32,13 +35,96 @@ def _paused_projects_file() -> str:
                         "hipercampo.paused_projects")
 
 
-def paused_projects() -> list[str]:
-    """The directories currently PAUSED, or [] if none."""
+class RegistryUnreadable(OSError):
+    """The registry exists but could not be read. Never the same as missing."""
+
+
+def _read_registry(path: str) -> list[str] | None:
+    """Entries of a registry file; None if it does not exist.
+
+    Any OTHER failure raises RegistryUnreadable: treating a file that is held
+    by an antivirus, or has the wrong permissions, as "never configured" made
+    every project count as enabled and none as paused. A line in another
+    encoding (PowerShell 5.1 writes ANSI) is decoded with replacement instead
+    of crashing the hook on every prompt; it just won't match a project."""
     try:
-        with open(_paused_projects_file(), encoding="utf-8") as f:
-            return [ln.strip() for ln in f if ln.strip() and not ln.startswith("#")]
-    except OSError:
-        return []
+        with open(path, "rb") as f:
+            raw = f.read()
+    except FileNotFoundError:
+        return None
+    except OSError as e:
+        raise RegistryUnreadable(f"cannot read {path}: {e}") from e
+    text = raw.decode("utf-8-sig", errors="replace")
+    return [ln.strip() for ln in text.splitlines() if ln.strip() and not ln.startswith("#")]
+
+
+@contextmanager
+def _locked(path: str):
+    """Exclusive lock for a read-modify-write of `path` across processes.
+    Without it, twelve concurrent `enable` calls kept as few as ten entries."""
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    fd = os.open(path + ".lock", os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+            deadline = time.monotonic() + 10
+            while True:
+                try:
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError:
+                    if time.monotonic() > deadline:
+                        raise
+                    time.sleep(0.01)
+        else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        except OSError:
+            pass
+        os.close(fd)
+
+
+def _write_registry(path: str, header: str, entries: list[str]) -> None:
+    """Whole file or nothing. Truncating in place let a concurrent reader see an
+    empty registry: a paused project read as 'not paused' ~10% of the time."""
+    tmp = f"{path}.{os.getpid()}.tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        f.write(header)
+        for e in entries:
+            f.write(e + "\n")
+    try:
+        for attempt in range(50):          # Windows refuses while a reader has it open
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:
+                if attempt == 49:
+                    raise
+                time.sleep(0.01)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def _update_registry(path: str, header: str, entry: str, on: bool) -> None:
+    with _locked(path):
+        entries = [e for e in (_read_registry(path) or []) if e != entry]
+        if on:
+            entries.append(entry)
+        _write_registry(path, header, entries)
+
+
+def paused_projects() -> list[str]:
+    """The directories currently PAUSED, or [] if none. Raises
+    RegistryUnreadable if the file exists but cannot be read."""
+    return _read_registry(_paused_projects_file()) or []
 
 
 def paused(path: str | None = None) -> bool:
@@ -57,26 +143,23 @@ def paused(path: str | None = None) -> bool:
     """
     if os.environ.get("HIPERCAMPO_PAUSED", "") not in ("", "0", "false", "False"):
         return True
-    return _normalise(path or os.getcwd()) in paused_projects()
+    try:
+        return _normalise(path or os.getcwd()) in paused_projects()
+    except RegistryUnreadable:
+        return True              # cannot tell: not recording is the safe side
 
 
 def set_paused(on: bool, path: str | None = None) -> bool:
     """Turns the pause on or off for `path` (default: cwd) by adding or
     removing it from the registry. Returns the resulting state for that
     project. The environment variable, if set, overrides this."""
-    entry = _normalise(path or os.getcwd())
-    entries = [e for e in paused_projects() if e != entry]
-    if on:
-        entries.append(entry)
     try:
-        os.makedirs(os.path.dirname(_paused_projects_file()) or ".", exist_ok=True)
-        with open(_paused_projects_file(), "w", encoding="utf-8") as f:
-            f.write("# Projects where hipercampo is paused ('do not record' mode).\n"
-                    "# Managed by the viewer and by `hipercampo pause`/`resume`.\n")
-            for e in entries:
-                f.write(e + "\n")
+        _update_registry(_paused_projects_file(),
+                         "# Projects where hipercampo is paused ('do not record' mode).\n"
+                         "# Managed by the viewer and by `hipercampo pause`/`resume`.\n",
+                         _normalise(path or os.getcwd()), on)
     except OSError:
-        pass
+        pass                     # the state read back below says what really holds
     return paused(path)
 
 
@@ -145,12 +228,9 @@ def enabled_projects() -> list[str] | None:
     """The directories where hipercampo is active, or None if never configured.
 
     None is NOT an empty list, and the difference is the whole migration story:
-    `None` means the user has not adopted opt-in yet (see `project_enabled`)."""
-    try:
-        with open(_projects_file(), encoding="utf-8") as f:
-            return [ln.strip() for ln in f if ln.strip() and not ln.startswith("#")]
-    except OSError:
-        return None
+    `None` means the user has not adopted opt-in yet (see `project_enabled`).
+    Raises RegistryUnreadable if the file exists but cannot be read."""
+    return _read_registry(_projects_file())
 
 
 def set_project_enabled(path: str, on: bool) -> bool:
@@ -159,21 +239,19 @@ def set_project_enabled(path: str, on: bool) -> bool:
     Writing the registry for the first time is what ADOPTS opt-in: from then on,
     anything not listed is off."""
     entry = _normalise(path)
-    current = enabled_projects()
-    entries = list(current) if current is not None else []
-    entries = [e for e in entries if e != entry]
-    if on:
-        entries.append(entry)
     try:
-        os.makedirs(os.path.dirname(_projects_file()) or ".", exist_ok=True)
-        with open(_projects_file(), "w", encoding="utf-8") as f:
-            f.write("# Projects where hipercampo is active. Managed by the viewer\n"
-                    "# and by `hipercampo enable` / `hipercampo disable`.\n")
-            for e in entries:
-                f.write(e + "\n")
+        _update_registry(_projects_file(),
+                         "# Projects where hipercampo is active. Managed by the viewer\n"
+                         "# and by `hipercampo enable` / `hipercampo disable`.\n",
+                         entry, on)
     except OSError:
         pass
-    return on
+    # What is ON DISK, not what was asked: `disable` used to print
+    # "enabled": false while the write had failed and the project stayed on.
+    try:
+        return entry in (enabled_projects() or [])
+    except RegistryUnreadable:
+        return False
 
 
 def project_enabled(path: str | None = None) -> bool:
@@ -195,7 +273,10 @@ def project_enabled(path: str | None = None) -> bool:
     """
     if os.environ.get("HIPERCAMPO_FORCE_ENABLED") == "1":
         return True                       # escape hatch for CI and embedded use
-    registry = enabled_projects()
+    try:
+        registry = enabled_projects()
+    except RegistryUnreadable:
+        return False             # cannot tell: staying quiet is the safe side
     if registry is not None:
         return _normalise(path or os.getcwd()) in registry
     return _has_existing_memory()
@@ -221,4 +302,7 @@ def _has_existing_memory() -> bool:
 
 def opt_in_adopted() -> bool:
     """Whether the registry exists at all (for `status` to report honestly)."""
-    return enabled_projects() is not None
+    try:
+        return enabled_projects() is not None
+    except RegistryUnreadable:
+        return True                       # it exists; it just can't be read

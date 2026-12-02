@@ -529,8 +529,13 @@ def cmd_projects(args) -> int:
     target = os.path.abspath(getattr(args, "path", None) or os.getcwd())
 
     if args.cmd in ("enable", "disable"):
-        config.set_project_enabled(target, args.cmd == "enable")
-        toggle: dict[str, Any] = {"project": target, "enabled": args.cmd == "enable"}
+        want = args.cmd == "enable"
+        state = config.set_project_enabled(target, want)
+        toggle: dict[str, Any] = {"project": target, "enabled": state}
+        if state != want:
+            toggle["error"] = "the registry could not be written; nothing changed"
+            print(json.dumps(toggle, ensure_ascii=False))
+            return 1
         if args.cmd == "enable":
             # Being enabled here is necessary but not sufficient: without the
             # SYNAPTIC hook (SessionStart + UserPromptSubmit), nothing ever
@@ -551,7 +556,11 @@ def cmd_projects(args) -> int:
         print(json.dumps(toggle, ensure_ascii=False))
         return 0
 
-    registry = config.enabled_projects()
+    try:
+        registry = config.enabled_projects()
+    except config.RegistryUnreadable as e:
+        print(json.dumps({"here": target, "error": str(e)}, ensure_ascii=False))
+        return 1
     out: dict[str, Any] = {
         "here": target,
         "enabled_here": config.project_enabled(target),
@@ -913,6 +922,10 @@ def cmd_pause(args) -> int:
     state = set_paused(want, path)
     forced = os.environ.get("HIPERCAMPO_PAUSED", "") not in ("", "0", "false", "False")
     out: dict[str, Any] = {"paused": state, "project": path}
+    if state != want and not forced:
+        out["error"] = "the registry could not be written; nothing changed"
+        print(json.dumps(out, ensure_ascii=False))
+        return 1
     if forced and not want:
         out["notice"] = ("HIPERCAMPO_PAUSED is set in the environment and overrides "
                            "the switch: it stays paused until that's removed.")
