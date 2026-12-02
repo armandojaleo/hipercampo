@@ -105,6 +105,11 @@ def _print(obj, plain=False):
         print(json.dumps(obj, ensure_ascii=False, indent=2, default=str))
 
 
+# Enough for any real request; beyond it, the rest is a pasted file, not intent.
+_PROMPT_CAP = 32_000
+_IDE_BLOCK = re.compile(r"<([a-zA-Z]+[_-][a-zA-Z_-]+)\b[^>]*>.*?</\1\s*>", re.S)
+
+
 def cmd_hook(_args) -> int:
     """SYNAPTIC mode: built for Claude Code's UserPromptSubmit hook.
 
@@ -125,6 +130,8 @@ def cmd_hook(_args) -> int:
         payload = json.loads(raw)
     except Exception:
         payload = {}
+    if not isinstance(payload, dict):     # the hook must never be what errors
+        payload = {}
 
     # OPT-IN gate. The hook is the part that fires on its own, every turn, so it is
     # the part that must never run in a project that did not ask for it. Staying
@@ -135,7 +142,8 @@ def cmd_hook(_args) -> int:
     # fallback exists because the hook is launched inside the project anyway, and
     # guessing wrong should mean "stay quiet", never "write somewhere unexpected".
     from .support import config as _config
-    project = payload.get("cwd") or os.getcwd()
+    cwd = payload.get("cwd")
+    project = cwd if isinstance(cwd, str) and cwd else os.getcwd()
     if not _config.project_enabled(project):
         print("{}")
         return 0
@@ -223,7 +231,10 @@ def cmd_hook(_args) -> int:
             break
     # The IDE can slip in its own blocks (<ide_opened_file>, <system-reminder>…):
     # they aren't the user's text, so they shouldn't decide what hipercampo remembers.
-    prompt = re.sub(r"<[a-zA-Z_-]+>.*?</[a-zA-Z_-]+>", " ", prompt, flags=re.S).strip()
+    # Only tag names with '_' or '-' (ide_opened_file, system-reminder, command-name),
+    # closed by the SAME name, on a capped prompt: the old any-tag pattern was
+    # quadratic on pasted generics (List<String>) and stalled the hook for minutes.
+    prompt = _IDE_BLOCK.sub(" ", prompt[:_PROMPT_CAP]).strip()
     if not prompt:
         print("{}")
         return 0

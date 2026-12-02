@@ -29,7 +29,9 @@ from .safety import neutralise, redact_secrets
 # A prompt shorter than this ("si", "ok", "dale") says nothing on its own.
 _MIN_PROMPT_CHARS = 15
 # Closing tags can carry attributes too: </pasted_content id="717f">.
-_TAG = re.compile(r"<([a-zA-Z_-]+)[^>]*>.*?</\1[^>]*>", re.S)
+# Only names with "_" or "-" (IDE blocks): any-name was quadratic on pasted
+# generics (List<String>), the same shape that stalled the hook.
+_TAG = re.compile(r"<([a-zA-Z]+[_-][a-zA-Z_-]+)\b[^>]*>.*?</\1[^>]*>", re.S)
 # What was PASTED is often the request itself ("I have this feedback: …"),
 # so only its wrapper goes, not its content.
 _PASTE = re.compile(r"</?pasted_content[^>]*>")
@@ -52,7 +54,7 @@ def _text_of(content) -> str:
 
 def _clean(text: str) -> str:
     # The IDE and pasted blocks aren't the user's own words (see cli.cmd_hook).
-    return " ".join(_TAG.sub(" ", _PASTE.sub(" ", text)).split())
+    return " ".join(_TAG.sub(" ", _PASTE.sub(" ", text[:32_000])).split())
 
 
 # Git's own confirmation of a commit: "[main 0beb734] Subject". Parsing the

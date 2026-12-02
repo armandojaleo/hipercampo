@@ -295,6 +295,46 @@ def _assert_no_breakout(ctx: str) -> None:
     assert not forged, f"a memory forged a header line: {forged}"
 
 
+def test_the_hook_survives_any_json_shape():
+    """Claude Code sends an object, but the hook must never be the thing that
+    errors: [] / null / 42 and a non-string cwd raised and printed nothing."""
+    for payload in ([], None, 42, "x", {"cwd": 7, "prompt": "hola que tal estas hoy"},
+                    {"cwd": ["a"], "prompt": "hola que tal estas hoy"}):
+        original = sys.stdin
+        sys.stdin = io.StringIO(json.dumps(payload))
+        try:
+            code, out = _correr("hook")
+        finally:
+            sys.stdin = original
+        assert code == 0 and out.strip().startswith("{"), (payload, code, out)
+
+
+def test_a_pasted_source_file_does_not_stall_the_hook():
+    """The tag stripper was quadratic on many '<Word>' openers with no closer:
+    a 512 KB paste of Java/TS generics took 75 s, past the hook's timeout."""
+    import time as _t
+    _limpiar_db()
+    _correr("remember", "el servidor de produccion esta alojado en Frankfurt")
+    pasted = "List<String> items = new ArrayList<String>(); " * 6000     # ~280 KB
+    t0 = _t.time()
+    _hook("revisa este codigo por favor " + pasted)
+    elapsed = _t.time() - t0
+    _limpiar_db()
+    assert elapsed < 5, f"the hook took {elapsed:.1f}s on a pasted file"
+
+
+def test_ide_blocks_are_still_stripped_from_the_prompt():
+    """The faster stripper must still remove what it exists for: an IDE block
+    alone is not a request, so the hook stays quiet."""
+    _limpiar_db()
+    _correr("remember", "el servidor de produccion esta alojado en Frankfurt")
+    r = _hook("<ide_opened_file>el servidor de produccion esta alojado en Frankfurt"
+              "</ide_opened_file>  <system-reminder>donde esta el servidor de produccion"
+              "</system-reminder>")
+    _limpiar_db()
+    assert r == {}, r
+
+
 def test_a_memory_cannot_break_out_of_the_injected_block():
     """Memory text reached the model's context raw: a stored memory closed the
     hook's system-reminder, opened a new one and forged a RULES block. Seen
