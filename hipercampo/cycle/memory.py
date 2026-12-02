@@ -1119,6 +1119,12 @@ class Hipercampo:
         pages) and, unless told otherwise, runs `VACUUM` to return the space
         to disk. `dry_run=True` reports what would be deleted without
         touching anything.
+
+        What it does NOT reach: the surprise model's word statistics
+        (`surprise_counts`). They hold no text, only unsalted 8-byte blake2s
+        hashes of each word with a count, so whoever holds the file can test
+        a GUESSED word ("was 'hunter2' ever seen here?"), never read one back.
+        Subtracting them could also erase counts other memories share.
         """
         if (ids is None) == (older_than_days is None):
             return {"error": "use exactly one: ids=[...] or older_than_days=N"}
@@ -1157,7 +1163,9 @@ class Hipercampo:
                   vacuum=vacuum or None, ids=",".join(map(str, chosen)))
         return {"purged": len(chosen), "ids": chosen, "copies": copies, "vacuum": vacuum,
                 "note": "physical and irreversible deletion, copies included; no longer "
-                        "in this file or its log. Backups made before still hold it."}
+                        "in this file or its log. Backups made before still hold it, and the "
+                        "surprise model keeps unsalted word hashes: a guessed word "
+                        "can be tested, none can be read back."}
 
     def _purge_copies(self, target: list) -> tuple[list[int], list[int]]:
         """Other OWN rows holding the same text, which a purge must take too.
