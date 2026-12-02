@@ -20,16 +20,53 @@ No dependencies: psutil if it's there, and the OS's own tools if not.
 """
 
 import os
+import re
 import subprocess
 import sys
 import time
 
-# How one of ours is recognized on the command line.
-_SIGNATURE = ("hipercampo.server", "hipercampo serve")
+def _argv(cmdline) -> list[str]:
+    """Arguments of a command line, quotes respected (Windows paths with spaces)."""
+    if isinstance(cmdline, list):
+        return [str(a) for a in cmdline]
+    return [a.strip('"') for a in re.findall(r'"[^"]*"|\S+', cmdline or "")]
 
 
-def _matches(cmdline: str) -> bool:
-    return any(f in cmdline for f in _SIGNATURE)
+def _base(arg: str) -> str:
+    return re.split(r"[\\/]", arg)[-1].lower()
+
+
+def _matches(cmdline) -> bool:
+    """Is this one of OUR servers? Decided on the arguments, never a substring:
+    'hipercampo.server' inside any command line listed `notepad
+    hipercampo.server.md` or a grep as a server, and `restart` taskkills /F.
+
+    Ours is: Python running `-m hipercampo.server` or `.../hipercampo/server.py`,
+    or the `hipercampo` entry point running `serve`."""
+    argv = _argv(cmdline)
+    if not argv:
+        return False
+    exe = _base(argv[0])
+    if re.fullmatch(r"(python[0-9.]*w?|pyw?)(\.exe)?", exe):
+        skip = False
+        for i, a in enumerate(argv[1:], start=1):
+            if skip:                             # the value of -X / -W
+                skip = False
+                continue
+            if a in ("-X", "-W"):
+                skip = True
+                continue
+            if a == "-m":
+                return i + 1 < len(argv) and argv[i + 1] == "hipercampo.server"
+            if a == "-c":
+                return False                     # inline code: not our entry point
+            if not a.startswith("-"):            # the script python runs
+                if re.search(r"hipercampo[\\/]server\.py$", a.replace("\\", "/")):
+                    return True
+                return _base(a) in ("hipercampo", "hipercampo-script.py") and \
+                    i + 1 < len(argv) and argv[i + 1] == "serve"
+        return False
+    return exe in ("hipercampo", "hipercampo.exe") and len(argv) > 1 and argv[1] == "serve"
 
 
 def _via_psutil() -> list[dict] | None:
@@ -41,7 +78,7 @@ def _via_psutil() -> list[dict] | None:
     for p in psutil.process_iter(["pid", "cmdline", "create_time"]):
         try:
             cmd = " ".join(p.info["cmdline"] or [])
-            if not _matches(cmd) or p.info["pid"] == os.getpid():
+            if not _matches(p.info["cmdline"] or []) or p.info["pid"] == os.getpid():
                 continue
             db = ns = None
             try:                                     # might not be allowed: that's fine

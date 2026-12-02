@@ -27,6 +27,26 @@ def test_recognizes_only_our_processes():
     assert not procs._matches("python -m hipercampo.cli stats")
 
 
+def test_a_process_that_only_names_the_server_is_not_one():
+    """A substring match listed (and `restart` would taskkill /F) any process
+    whose command line merely CONTAINED 'hipercampo.server' or 'hipercampo serve'."""
+    for cmd in ("notepad hipercampo.server.md",
+                "grep.exe -rn hipercampo.server .",
+                "python -m pytest -k hipercampo.server",
+                r"code e:\projects\hipercampo serve.txt",
+                "python -m hipercampo.serverless_experiment",
+                "powershell -c \"Start-Sleep 60; 'grep hipercampo.server'\"",
+                "python -c \"import time; time.sleep(60)\" hipercampo.server.md"):
+        assert not procs._matches(cmd), cmd
+    for cmd in ('"C:\\Program Files\\Python313\\python.exe" -m hipercampo.server',
+                "C:/Users/x/AppData/Roaming/Python/Scripts/hipercampo.exe serve",
+                "/home/x/.local/bin/hipercampo serve",
+                "py -3.13 -m hipercampo.server",
+                "/usr/bin/python3 /opt/hc/hipercampo/server.py"):
+        assert procs._matches(cmd), cmd
+    assert procs._matches(["python3", "-m", "hipercampo.server"])     # psutil argv
+
+
 def test_listing_does_not_crash_and_returns_expected_shape():
     procesos = procs.list_servers()                          # puede haber 0: es válido
     assert isinstance(procesos, list)
