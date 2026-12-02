@@ -15,6 +15,7 @@ no-ops, so resuming after an interruption is safe.
 
 import os
 import sqlite3
+import time
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS memories (
@@ -151,6 +152,16 @@ def _m006_rewrite_old_rows(db):
             db.execute(f"UPDATE {table} SET {column} = {column}")
 
 
+def _m008_namespaced_kind_index(db):
+    """A DB born at v0 kept idx_kind(kind, consolidated): CREATE INDEX IF NOT
+    EXISTS never replaces a definition, so namespace-scoped reads never used it.
+    Dropped here (read first: no write when it's already right); INDEXES
+    recreates it with the current columns."""
+    cols = [r[2] for r in db.execute("PRAGMA index_info(idx_kind)")]
+    if cols and cols != ["namespace", "kind", "consolidated"]:
+        db.execute("DROP INDEX idx_kind")
+
+
 def _m007_persistent_surprise(db):
     db.execute(
         "CREATE TABLE IF NOT EXISTS surprise_counts ("
@@ -173,8 +184,9 @@ STEPS = [
     (5, "health_metadata", _m005_health_metadata),
     (6, "rewrite_old_rows", _m006_rewrite_old_rows),
     (7, "persistent_surprise", _m007_persistent_surprise),
+    (8, "namespaced_kind_index", _m008_namespaced_kind_index),
 ]
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 
 # Columns that SCHEMA creates from scratch: if they're ALL present, the DB
 # was already born up to date.
@@ -210,15 +222,24 @@ def has_current_columns_or_empty(db: sqlite3.Connection) -> bool:
         return False
 
 
-def backup_before_migrating(db: sqlite3.Connection, path: str, version: int) -> None:
+def backup_before_migrating(db: sqlite3.Connection, path: str,
+                            version: int) -> str | None:
     """Backup BEFORE touching the schema of a DB with data. If something
     goes wrong, the memories are still there. Skipped for a freshly created
-    DB (nothing to lose) or an in-memory one."""
+    DB (nothing to lose) or an in-memory one. Returns the copy's path.
+
+    An existing .bak-vN is never taken as "already backed up": it may hold an
+    EARLIER database that once lived at this path, and skipping left the one
+    being migrated with no copy. A new copy gets a timestamped name instead."""
     if path in ("", ":memory:") or not os.path.exists(path):
-        return
+        return None
     dest = f"{path}.bak-v{version}"
     if os.path.exists(dest):
-        return                                  # already backed up this jump
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        dest, n = f"{path}.bak-v{version}-{stamp}", 1
+        while os.path.exists(dest):
+            n += 1
+            dest = f"{path}.bak-v{version}-{stamp}-{n}"
     try:
         if not db.execute(
                 "SELECT 1 FROM sqlite_master WHERE type='table' "
@@ -229,8 +250,9 @@ def backup_before_migrating(db: sqlite3.Connection, path: str, version: int) -> 
             db.backup(copy)                     # consistent copy, not a file cp
         finally:
             copy.close()
+        return dest
     except Exception:
-        pass          # an impossible backup shouldn't block opening the memory
+        return None   # an impossible backup shouldn't block opening the memory
 
 
 def migrate(db: sqlite3.Connection, path: str) -> None:
@@ -254,7 +276,12 @@ def migrate(db: sqlite3.Connection, path: str) -> None:
             pass                       # someone else got there first: just as good
         return
 
-    backup_before_migrating(db, path, current)
+    # Read-only file: nothing can be migrated, so don't leave a fresh copy
+    # behind on every open. The caller decides whether it can still serve it.
+    if (path not in ("", ":memory:") and os.path.exists(path)
+            and not os.access(path, os.W_OK)):
+        raise sqlite3.OperationalError("attempt to write a readonly database")
+    backup = backup_before_migrating(db, path, current)
     for version, name, step in STEPS:
         if version <= current:
             continue
@@ -275,7 +302,11 @@ def migrate(db: sqlite3.Connection, path: str) -> None:
             # to fix (not a failure).
             if db.execute("PRAGMA user_version").fetchone()[0] >= version:
                 continue
+            # Read-only stays a read-only error: the caller can still serve a
+            # DB whose columns are current. Wrapped, that exemption never applied.
+            if isinstance(e, sqlite3.OperationalError) and "readonly" in str(e).lower():
+                raise
+            where = f"there's a backup at {backup}" if backup else "no backup was made"
             raise RuntimeError(
                 f"migration {version:03d}_{name} failed: {e} · "
-                f"the DB is still at version {current}; there's a backup at "
-                f"{path}.bak-v{current}") from e
+                f"the DB is still at version {current}; {where}") from e

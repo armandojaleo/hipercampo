@@ -88,7 +88,11 @@ class Store:
             # any guarantees.
             if ("readonly" not in str(e).lower()
                     or not migrations.has_current_columns_or_empty(self.db)):
+                self.db.close()              # a failed open must not keep the file locked
                 raise
+        except Exception:
+            self.db.close()
+            raise
 
     def matrix(self, rows) -> np.ndarray:
         """Matrix (N x 1250) with those rows' hypervectors, to compare all

@@ -18,8 +18,10 @@ _DB = "data/_test_migr.db"
 
 
 def _clean():
-    for suf in ("", "-wal", "-shm", ".bak-v0"):
+    for suf in ("", "-wal", "-shm"):
         Path(_DB + suf).unlink(missing_ok=True)
+    for bak in Path(_DB).parent.glob(Path(_DB).name + ".bak-v*"):
+        bak.unlink(missing_ok=True)
 
 
 def _crear_bd_v0():
@@ -175,7 +177,7 @@ def test_migration_creates_versioned_surprise_state():
         "SELECT name FROM sqlite_master WHERE type='table'"
     )}
     assert {"surprise_counts", "surprise_history"} <= tablas
-    assert hc.store.db.execute("PRAGMA user_version").fetchone()[0] == 7
+    assert hc.store.db.execute("PRAGMA user_version").fetchone()[0] >= 7   # the step that created them
     total = hc.surprise.total
     assert total > 0
     hc.close()
@@ -190,6 +192,83 @@ def test_can_write_after_migration():
     r = hc.remember("algo nuevo despues de migrar el esquema viejo", 0.6)
     assert r["stored"] is True
     hc.close(); _clean()
+
+
+def _texts(path) -> list[str]:
+    db = sqlite3.connect(str(path))
+    try:
+        return [r[0] for r in db.execute("SELECT text FROM memories")]
+    finally:
+        db.close()
+
+
+def test_a_stale_backup_does_not_stand_in_for_a_new_one():
+    """A .bak-v0 left by an EARLIER database made the backup step skip: a
+    different v0 database at the same path migrated with no copy at all, and
+    the error message pointed at the stale one."""
+    _crear_bd_v0()
+    Hipercampo(_DB, namespace="default").close()          # FIRST: bak-v0 written
+    for suf in ("", "-wal", "-shm"):
+        Path(_DB + suf).unlink(missing_ok=True)
+    db = sqlite3.connect(_DB)                              # SECOND v0 db, same path
+    db.executescript("""
+        CREATE TABLE memories (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'episodic', hv BLOB NOT NULL,
+            novelty REAL NOT NULL DEFAULT 1.0, importance REAL NOT NULL DEFAULT 0.5,
+            strength REAL NOT NULL DEFAULT 1.0, access_count INTEGER NOT NULL DEFAULT 0,
+            created REAL NOT NULL, last_access REAL NOT NULL,
+            consolidated INTEGER NOT NULL DEFAULT 0);
+    """)
+    now = time.time()
+    db.execute("INSERT INTO memories(text,hv,created,last_access) VALUES(?,?,?,?)",
+               ("SEGUNDA base de datos", b"\x00" * 1250, now, now))
+    db.commit(); db.close()
+    Hipercampo(_DB, namespace="default").close()
+    baks = list(Path(_DB).parent.glob(Path(_DB).name + ".bak-v0*"))
+    assert any("SEGUNDA base de datos" in " ".join(_texts(b)) for b in baks), \
+        "the second database migrated without a pre-migration copy"
+    assert any("version antigua" in " ".join(_texts(b)) for b in baks), "the first copy was lost"
+    _clean()
+
+
+def test_an_old_kind_index_is_rebuilt():
+    """CREATE INDEX IF NOT EXISTS keeps a v0 idx_kind(kind, consolidated)
+    forever, so namespace-scoped reads never used it."""
+    _crear_bd_v0()
+    db = sqlite3.connect(_DB)
+    db.execute("CREATE INDEX idx_kind ON memories(kind, consolidated)")
+    db.commit(); db.close()
+    hc = Hipercampo(_DB, namespace="default")
+    cols = [r[2] for r in hc.store.db.execute("PRAGMA index_info(idx_kind)")]
+    hc.close(); _clean()
+    assert cols == ["namespace", "kind", "consolidated"], cols
+
+
+def test_a_read_only_current_database_with_no_version_opens():
+    """Current columns but user_version=0 on read-only media: the read-only
+    error came wrapped in RuntimeError, so the read-only exemption never applied."""
+    import os
+    import stat
+    _clean()
+    hc = Hipercampo(_DB, namespace="default")
+    hc.remember("un recuerdo en un disco de solo lectura", 0.6)
+    hc.close()
+    db = sqlite3.connect(_DB)
+    db.execute("PRAGMA journal_mode=DELETE")
+    db.execute("PRAGMA user_version = 0")
+    db.commit(); db.close()
+    for suf in ("-wal", "-shm"):
+        Path(_DB + suf).unlink(missing_ok=True)
+    os.chmod(_DB, stat.S_IREAD)
+    try:
+        hc = Hipercampo(_DB, namespace="default")
+        texts = [r["text"] for r in hc.store.all(only_active=False)]
+        hc.close()
+        assert any("solo lectura" in t for t in texts)
+    finally:
+        os.chmod(_DB, stat.S_IREAD | stat.S_IWRITE)
+        _clean()
 
 
 if __name__ == "__main__":
