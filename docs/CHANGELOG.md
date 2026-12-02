@@ -5,6 +5,54 @@ All notable changes to this project are documented here. Format loosely based on
 
 ## [Unreleased]
 
+### Security and fixes — a random-jump review with adversarial subagents
+Every item below has a regression test that was seen failing against the old code.
+- **Memory text could break out of the injected block.** A stored line holding
+  `</system-reminder>` or a forged `[memory - …]` header reached the model as framing.
+  Every path that injects memory (recall, identity, muse, the candidate line) now
+  goes through `neutralise()`; the injection scanner normalises Unicode confusables and
+  catches more phrasings. On the real 1538-row memory: 0 new false positives, 0 lost
+  detections.
+- **Linked contexts were written to.** Reinforcement, redundancy vetoes, dream bridges
+  and link upserts could touch another project's rows. A reader now never writes into
+  what it reads.
+- **Pause ("do not record") was honoured only by `remember`.** update, consolidate,
+  forget, relink, dream, sleep, reinforcement on `get`/`muse` and the hook's own
+  reinforcement (judged for the payload's project, not the hook process's cwd) now
+  all honour it.
+- **Registries fail closed.** An unreadable enabled/paused registry reads as "not
+  enabled" / "paused"; writes are atomic under a lock, and `enable`/`disable`/`pause`
+  report the state read back from disk.
+- **`purge` really removes the secret**: grouped copies, facts rows, the WAL and the
+  log lines that quoted it. It now also says what it cannot reach: the surprise
+  model's unsalted word hashes (a guessed word can be tested, none can be read back).
+- **`restore`** keeps every safety copy and works over a corrupt file.
+- **Migrations:** a stale `.bak-vN` from an earlier database no longer stands in for
+  the backup of the one being migrated; a read-only database with current columns
+  opens again; `idx_kind` is rebuilt with its namespace (schema v8); a failed open no
+  longer keeps the file locked.
+- **forget:** decay and dormancy are compare-and-set, so a reinforcement committed by
+  another process meanwhile is no longer overwritten.
+- **Cycle:** a superseded fact said again is stored instead of reinforcing the retired
+  row; ids beyond SQLite's range and NaN/infinite `k` no longer crash a tool.
+- **Hook:** any JSON shape is accepted, a pasted file can no longer stall it, and the
+  session bookmark's `git status` runs with `core.fsmonitor` off (a repo's config could
+  execute code at every session end).
+- **Audit log:** no forged entries from Unicode line breaks, secrets masked,
+  `HIPERCAMPO_LOG=false`/`off`/`no` turn it off.
+- **CLI:** `restart` recognises a server by its arguments, not a substring (it could
+  `taskkill /F` a process that merely named it); `budget --set -5` is refused instead
+  of becoming 0, which means no limit; `status` reads other servers' databases
+  read-only and never creates or migrates them.
+- **Viewer host:** the CLI runs with `PYTHONSAFEPATH` from the home directory, so a
+  planted `hipercampo/` module is not imported; external opens are allow-listed; the
+  `.bak-hipercampo` backup never follows a planted link and is owner-only; the CSP
+  forbids forms and `<base>`; option values are passed as `--opt=value`.
+- **Release workflows:** build, tests and packaging run without the publishing token;
+  the publish jobs only upload the artifact that was checked (by sha256 for the .vsix).
+- **Dependencies:** `npm audit` clean. `pip-audit` flags starlette and pyjwt through
+  `mcp`, which this stdio-only server never reaches; `mcp` 1.30 has the same floors.
+
 ### Security — import trusted the file it was importing
 - One valid JSON line whose `hv` was the wrong size took `recall` down for the whole
   context: every query stacks all vectors into one N × 1250 matrix and the reshape
