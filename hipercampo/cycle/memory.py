@@ -1049,6 +1049,7 @@ class Hipercampo:
         half = DECAY_HALF_LIFE_DAYS * 86400
         to_prune: list[int] = []
         decayed_rows: list[tuple[int, float]] = []
+        as_read: dict[int, float] = {}       # strengths as read: writes are compare-and-set
         # Stored strength is already decayed up to the last real run. Decaying
         # it again by the whole age since last_access compounded: three runs in
         # a row forgot a 14-day-old memory. So the clock starts at whichever is
@@ -1064,6 +1065,7 @@ class Hipercampo:
             life = half * (5.0 if r["kind"] == "semantic" else 1.0)
             age = max(0.0, now - max(r["last_access"], decayed_at))
             decayed = r["strength"] * (0.5 ** (age / life))
+            as_read[r["id"]] = r["strength"]
             protected = r["importance"] >= 0.8
             candidate = decayed < FORGET_STRENGTH_FLOOR    # time flags it
             low_value = self.retention(r) < RETENTION_FLOOR   # the axes decide
@@ -1083,9 +1085,9 @@ class Hipercampo:
             return {"forgotten": len(to_prune), "ids": to_prune, "dry_run": True,
                     "note": "dry run: nothing changed"}
         with self.store.transaction():
-            self.store.set_strengths(decayed_rows)
+            self.store.set_strengths(decayed_rows, expected=as_read)
             if to_prune:
-                self.store.mark_dormant(to_prune)     # go dormant, DON'T delete
+                self.store.mark_dormant(to_prune, expected=as_read)     # go dormant, DON'T delete
             self.store.set_meta("decayed_at", now)
         audit.log("forget", f"{len(to_prune)} gone dormant", dry_run=dry_run or None)
         return {"forgotten": len(to_prune), "ids": to_prune, "dry_run": dry_run,

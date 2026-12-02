@@ -400,15 +400,25 @@ class Store:
         self.db.execute("UPDATE memories SET strength=? WHERE id=? AND namespace=?",
                         (strength, mem_id, self.namespace))
 
-    def set_strengths(self, pairs: list[tuple[int, float]]):
+    def set_strengths(self, pairs: list[tuple[int, float]],
+                      expected: dict[int, float] | None = None):
         """Sets the strength of MANY memories at once (forgetting's decay
         touches the whole context). Like `set_strength`, doesn't commit:
-        the caller decides when to close the transaction."""
+        the caller decides when to close the transaction.
+
+        `expected` (id -> strength as read) makes each write a compare-and-set:
+        if another process reinforced the row since it was read, the stale
+        value is NOT written over its reinforcement (the next run decays it)."""
         if not pairs:
             return
+        if expected is None:
+            self.db.executemany(
+                "UPDATE memories SET strength=? WHERE id=? AND namespace=?",
+                [(s, i, self.namespace) for i, s in pairs])
+            return
         self.db.executemany(
-            "UPDATE memories SET strength=? WHERE id=? AND namespace=?",
-            [(s, i, self.namespace) for i, s in pairs])
+            "UPDATE memories SET strength=? WHERE id=? AND namespace=? AND strength=?",
+            [(s, i, self.namespace, expected[i]) for i, s in pairs])
 
     def mark_superseded(self, ids: list[int]):
         """Marks memories as replaced by a newer one and weakens them
@@ -496,13 +506,22 @@ class Store:
         self.db.commit()
         self.checkpoint_wal()                  # VACUUM's own frames held the old pages
 
-    def mark_dormant(self, ids: list[int]):
+    def mark_dormant(self, ids: list[int], expected: dict[int, float] | None = None):
         """Makes memories dormant: forgotten-but-NOT-deleted. Leave normal
-        retrieval, but stay latent and can resurface (see Hipercampo.muse)."""
-        self.db.executemany(
-            "UPDATE memories SET dormant = 1 WHERE id = ? AND namespace = ?",
-            [(i, self.namespace) for i in ids],
-        )
+        retrieval, but stay latent and can resurface (see Hipercampo.muse).
+        With `expected` (id -> strength as read), a row reinforced meanwhile
+        by another process stays awake."""
+        if expected is None:
+            self.db.executemany(
+                "UPDATE memories SET dormant = 1 WHERE id = ? AND namespace = ?",
+                [(i, self.namespace) for i in ids],
+            )
+        else:
+            self.db.executemany(
+                "UPDATE memories SET dormant = 1 WHERE id = ? AND namespace = ? "
+                "AND strength = ?",
+                [(i, self.namespace, expected[i]) for i in ids],
+            )
         self._commit()
 
     def reactivate(self, ids: list[int]):
