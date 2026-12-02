@@ -62,6 +62,14 @@ __all__ = [
 _PAUSED = "memory paused ('do not record' mode)"
 
 
+def _sanitize(text):
+    """The one place secrets are masked, for EVERY write path. Only `remember`
+    did it, so update/learn/remember_fact stored the plaintext."""
+    if REDACT_SECRETS and isinstance(text, str) and scan_secrets(text):
+        return redact_secrets(text)
+    return text
+
+
 def _clip01(x: float) -> float:
     try:
         return min(1.0, max(0.0, float(x)))
@@ -135,8 +143,10 @@ class Hipercampo:
         if config.paused():                    # 'do not record' mode
             return {"stored": False, "paused": True,
                     "reason": _PAUSED}
+        if isinstance(fields, dict):
+            fields = {r: _sanitize(v) for r, v in fields.items()}
         return self.roles.remember_fact(fields, _clip01(importance), _clip01(confidence),
-                                        source)
+                                        _sanitize(source))
 
     def ask_role(self, role: str, known: dict, at: float | None = None) -> dict:
         return self.roles.ask_role(role, known, at=at)
@@ -174,7 +184,7 @@ class Hipercampo:
         if config.paused():                    # 'do not record' mode: no learning either
             return {"stored": False, "paused": True,
                     "reason": _PAUSED}
-        text = _validate_text(text)
+        text = _validate_text(_sanitize(text))
         requested = tipo if tipo is not None else kind
         resolved = normalise_type(requested)      # str | None: narrowed just below
         if resolved is None:
@@ -485,7 +495,7 @@ class Hipercampo:
         halfway, no incomplete state is left."""
         if config.paused():                    # 'do not record' mode
             return {"updated": False, "paused": True, "reason": _PAUSED}
-        new_text = _validate_text(new_text)
+        new_text = _validate_text(_sanitize(new_text))
         importance, confidence = _clip01(importance), _clip01(confidence)
 
         best, best_sim = None, 0.0
