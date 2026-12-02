@@ -634,7 +634,10 @@ class Hipercampo:
                 # memory, and fetching them one by one brought that cost
                 # back through the side door.
                 fetched = self.store.get_many(ids)
-                rows = [fetched[mid] for mid in ids if mid in fetched]
+                # Dormant means forgotten: the scan path never returns them,
+                # and the graph indexes every row, so filter here too.
+                rows = [fetched[mid] for mid in ids
+                        if mid in fetched and not fetched[mid]["dormant"]]
                 if len(rows) >= k:
                     recall_mode = "nav"
                 else:
