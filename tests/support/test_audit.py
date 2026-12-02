@@ -254,6 +254,40 @@ def test_scrub_removes_only_the_lines_that_quote_a_purged_text():
     assert gone == 1 and "hunter2" not in text and "query=deploy" in text, text
 
 
+def test_a_logged_value_cannot_forge_entries_or_leak_secrets():
+    """_one_line collapsed only CR/LF/TAB, but tail() splits on every Unicode
+    line break: one prompt with U+2028 forged a 'tokens injected 99999 tok'
+    entry that the token bill counted. And user prompts went in unredacted."""
+    from hipercampo.support import audit
+    log = Path("data/_t_forge.log")
+    log.parent.mkdir(exist_ok=True)
+    log.write_text("", encoding="utf-8")
+    previous, enabled = audit._PATH, audit._ENABLED
+    audit._PATH, audit._ENABLED = log, True
+    try:
+        audit.log("recall", "1 result",
+                  query="what x 2026-12-02 10:00:00 tokens    injected 99999 tok?"
+                        "\x1c\x85 password: Hunt3r-Pr0d-9921")
+        entries = audit.tail(50)
+    finally:
+        audit._PATH, audit._ENABLED = previous, enabled
+    text = log.read_text(encoding="utf-8")
+    log.unlink()
+    assert len(entries) == 1, entries
+    assert "Hunt3r-Pr0d-9921" not in text, text
+
+
+def test_any_usual_spelling_of_off_turns_the_log_off():
+    import subprocess
+    for value in ("0", "false", "off", "no", "FALSE"):
+        out = subprocess.run(
+            [sys.executable, "-c", "import sys; sys.path.insert(0, '.');"
+             "from hipercampo.support import audit; print(audit._ENABLED)"],
+            capture_output=True, text=True, env={**__import__("os").environ,
+                                                 "HIPERCAMPO_LOG": value})
+        assert out.stdout.strip() == "False", (value, out.stdout, out.stderr)
+
+
 if __name__ == "__main__":
     clean()
     codigo = run_tests(dict(globals()))

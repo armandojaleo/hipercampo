@@ -20,7 +20,9 @@ import time
 import unicodedata
 from pathlib import Path
 
-_ENABLED = os.environ.get("HIPERCAMPO_LOG", "1") != "0"
+# Any usual spelling of "off": "false" used to leave the log on.
+_ENABLED = os.environ.get("HIPERCAMPO_LOG", "1").strip().lower() not in ("0", "false",
+                                                                         "off", "no")
 _PATH: Path | None = None
 
 
@@ -74,10 +76,12 @@ def _one_line(value) -> str:
     timestamp and no action, so `tail` returned it as an entry of its own and the
     viewer rendered it as "?". Newlines, carriage returns and tabs become single
     spaces — the entry stays readable and stays on one line."""
-    text = str(value)
-    for ch in ("\r\n", "\n", "\r", "\t"):
-        text = text.replace(ch, " ")
-    return text.strip()
+    # Every Unicode line break and control character, not just CR/LF/TAB:
+    # tail() splits on all of them, so U+2028 inside a prompt forged a whole
+    # entry ("tokens injected 99999 tok") that the token bill then counted.
+    text = "".join(" " if unicodedata.category(ch)[0] in "CZ" else ch
+                   for ch in str(value))
+    return " ".join(text.split())
 
 
 def log(action: str, detail: str = "", **fields) -> None:
@@ -86,9 +90,11 @@ def log(action: str, detail: str = "", **fields) -> None:
     if not _ENABLED:
         return
     try:
-        extra = " · ".join(f"{k}={_one_line(v)}" for k, v in fields.items()
-                           if v not in (None, ""))
-        detail = _one_line(detail)
+        # Fields carry fragments of what the user typed: masked like any write.
+        from .safety import redact_secrets
+        extra = " · ".join(f"{k}={redact_secrets(_one_line(v))}"
+                           for k, v in fields.items() if v not in (None, ""))
+        detail = redact_secrets(_one_line(detail))
         line = f"{time.strftime('%H:%M:%S')} {action:<9} {detail}"
         if extra:
             line += f" · {extra}"
@@ -141,7 +147,10 @@ def tail(n: int = 20, contains: str | None = None, today_only: bool = False,
     if _PATH is None or not _PATH.exists():
         return []
     try:
-        lines = _PATH.read_text(encoding="utf-8", errors="replace").splitlines()
+        # "\n" only: splitlines() also breaks on U+2028, \x1c, \x85…, which is how
+        # an old line holding one of those still yields a forged entry.
+        lines = [ln.rstrip("\r") for ln in
+                 _PATH.read_text(encoding="utf-8", errors="replace").split("\n")]
     except Exception:
         return []
     # Drop anything that is not a real entry. Writing now collapses newlines, but a
