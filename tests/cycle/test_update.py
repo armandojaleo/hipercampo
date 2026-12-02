@@ -67,6 +67,22 @@ def test_distinct_facts_do_not_overwrite_each_other():
     assert "similar_to" not in r
 
 
+def test_sleep_does_not_resurrect_a_replaced_fact():
+    """consolidate grouped superseded episodes with the rest: the old host and
+    the new one merged into one LIVE semantic memory, and recall answered
+    with the replaced value again."""
+    hc = fresh()
+    hc.remember("The staging database lives on host kestrel01 in rack 4")
+    hc.remember("Deploys to production happen on Thursdays after the standup")
+    u = hc.update("staging database host",
+                  "The staging database lives on host osprey02 in rack 4")
+    assert u.get("updated"), u
+    hc.consolidate()
+    live = [r["text"] for r in hc.store.all(only_active=True)
+            if not r["superseded"]]
+    assert not any("kestrel01" in t for t in live), live
+
+
 if __name__ == "__main__":
     fails = 0
     for name, fn in sorted(globals().items()):

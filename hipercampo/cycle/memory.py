@@ -856,7 +856,10 @@ class Hipercampo:
         """
         if config.paused():                    # maintenance is a write too
             return {"clusters_merged": 0, "paused": True, "reason": _PAUSED}
-        eps = [r for r in self.store.all(kind="episodic", only_active=True, own_only=True)]
+        # A superseded episode is history, not knowledge: grouping it with its
+        # replacement brought the old value back as a live semantic memory.
+        eps = [r for r in self.store.all(kind="episodic", only_active=True, own_only=True)
+               if not r["superseded"]]
         used: set[int] = set()
         clusters: list[list] = []
 
