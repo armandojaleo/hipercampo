@@ -27,9 +27,12 @@ const posted = [];
 let respond = () => "{}";
 
 const envs = [];     // the env each call ran with, index-aligned with `calls`
+const cwds = [];     // the cwd each call ran in, index-aligned with `calls`
+const opened = { external: [], docs: [] };
 cp.execFile = function execFile(exe, args, opts, cb) {
   calls.push(args);
   envs.push(opts && opts.env);
+  cwds.push(opts && opts.cwd);
   let out;
   try { out = respond(args); } catch (e) { process.nextTick(() => cb(e, "", e.message)); return; }
   process.nextTick(() => cb(null, out ?? "{}", ""));
@@ -69,7 +72,7 @@ const vscodeMock = {
       update: async (k, v) => { settings[k] = v; },
     }),
     get workspaceFolders() { return state.workspaceFolders; },
-    openTextDocument: async (uri) => ({ uri }),
+    openTextDocument: async (uri) => { opened.docs.push(uri.fsPath); return { uri }; },
   },
   window: {
     registerWebviewViewProvider: (id, p) => { registered.providers[id] = p; return { dispose() {} }; },
@@ -84,7 +87,7 @@ const vscodeMock = {
     showTextDocument: async () => undefined,
   },
   commands: { registerCommand: (id, fn) => { registered.commands[id] = fn; return { dispose() {} }; } },
-  env: { language: "en", openExternal: async () => true },
+  env: { language: "en", openExternal: async (u) => { opened.external.push(u.toString()); return true; } },
   Uri: { file: (p) => ({ fsPath: p }), parse: (s) => ({ toString: () => s }) },
   ViewColumn: { Beside: 2 },
   StatusBarAlignment: { Left: 1 },
@@ -128,7 +131,8 @@ function openView() {
 
 /** Clear recorded calls and messages between cases. */
 function reset() {
-  calls.length = 0; envs.length = 0; posted.length = 0;
+  calls.length = 0; envs.length = 0; cwds.length = 0; posted.length = 0;
+  opened.external.length = 0; opened.docs.length = 0;
   ui.openDialog = async () => undefined;
   shown.info.length = 0; shown.error.length = 0; shown.warning.length = 0;
   ui.quickPick = async () => undefined;
@@ -139,7 +143,7 @@ function reset() {
 }
 
 const harness = {
-  HOME, calls, envs, panels, shown, posted, settings, ui, state, registered, ext, i18n,
+  HOME, calls, envs, cwds, opened, panels, shown, posted, settings, ui, state, registered, ext, i18n,
   openView, reset,
   setRespond(fn) { respond = fn; },
   /** Every recorded CLI call whose first argument is `cmd`. */

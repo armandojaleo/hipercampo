@@ -203,6 +203,34 @@ test("opening the log with logging off explains instead of opening nothing", asy
   assert.equal(h.shown.info.at(-1), T.logDisabled);
 });
 
+test("the CLI never runs from a directory a repo controls, nor imports from it", async () => {
+  // `python -m hipercampo.cli` puts the cwd first on sys.path: with no cwd, the
+  // extension host's own (on POSIX, wherever `code .` ran) could shadow the real
+  // package with a planted hipercampo/cli.py. Seen reproduced by a subagent.
+  const { send } = h.openView();
+  await send({ type: "status-request" });
+  assert.ok(h.calls.length, "no CLI call was made: this test would prove nothing");
+  for (let i = 0; i < h.calls.length; i++) {
+    assert.equal(h.envs[i].PYTHONSAFEPATH, "1", `call ${h.calls[i]} without PYTHONSAFEPATH`);
+    assert.equal(h.cwds[i], require("node:os").homedir(), `call ${h.calls[i]} cwd ${h.cwds[i]}`);
+  }
+});
+
+test("the webview cannot open arbitrary URIs or files", async () => {
+  // The host trusted the webview's url/path verbatim. Only the issues page and
+  // the log path the CLI reported are legitimate.
+  h.setRespond(answering({ status: () => JSON.stringify({ log: { path: "/x/hc.log" } }) }));
+  const { send } = h.openView();
+  await send({ type: "open-external", url: "command:workbench.action.terminal.new" });
+  await send({ type: "open-external", url: "file:///etc/passwd" });
+  await send({ type: "open-external", url: "https://github.com/armandojaleo/hipercampo/issues/new" });
+  assert.deepEqual(h.opened.external,
+    ["https://github.com/armandojaleo/hipercampo/issues/new"]);
+  await send({ type: "open-log", path: "/home/me/.ssh/id_rsa" });
+  await send({ type: "open-log", path: "/x/hc.log" });
+  assert.deepEqual(h.opened.docs, ["/x/hc.log"]);
+});
+
 test("the all-contexts switch is saved as a setting and reloads", async () => {
   const { send } = h.openView();
   await send({ type: "setAllNamespaces", value: 1 });

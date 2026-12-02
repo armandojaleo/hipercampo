@@ -38,6 +38,8 @@ function split(raw: string): { exe: string; prefix: string[] } {
   return { exe: parts[0], prefix: parts.slice(1) };
 }
 
+const ISSUES_URL = "https://github.com/armandojaleo/hipercampo/issues";
+
 // Candidates to try when the default command is not on PATH. VS Code launched from
 // a menu (rather than a terminal) does not inherit the shell's PATH, so a bare
 // `hipercampo` is often unavailable even when installed; `python -m hipercampo.cli`
@@ -61,6 +63,9 @@ function childEnv(): NodeJS.ProcessEnv {
   // the log path and would prevent the Log tab from reading it ("log disabled" plus
   // exit code 1 becomes a viewer error).
   const env: NodeJS.ProcessEnv = { ...process.env };
+  // `python -m` puts the cwd first on sys.path; with this, a planted
+  // ./hipercampo/cli.py in whatever directory the host runs from is not imported.
+  env.PYTHONSAFEPATH = "1";
   const db = (cfg().get<string>("dbPath") || "").trim();
   const ns = (cfg().get<string>("namespace") || "").trim();
   const linked = cfg().get<string>("linked");
@@ -77,7 +82,10 @@ function childEnv(): NodeJS.ProcessEnv {
 function tryRun(cmd: string, args: string[]): Promise<{ out: string } | { notFound: true } | { fail: string }> {
   const { exe, prefix } = split(cmd);
   return new Promise((res) => {
-    execFile(exe, [...prefix, ...args], { env: childEnv(), maxBuffer: 32 * 1024 * 1024 },
+    // A fixed cwd no repository controls. Every project path is passed explicitly,
+    // so nothing depends on where the host happened to be launched.
+    execFile(exe, [...prefix, ...args],
+      { env: childEnv(), cwd: os.homedir(), maxBuffer: 32 * 1024 * 1024 },
       (err, stdout, stderr) => {
         if (!err) return res({ out: stdout });
         if ((err as any).code === "ENOENT") return res({ notFound: true });
@@ -533,14 +541,19 @@ class Controller {
         vscode.window.showInformationMessage(out || hostMessages(vscode.env.language).backupCreated);
         this.post({ type: "status", data: await fetchStatus() });   // Refresh sizes.
       } else if (msg.type === "open-log") {
-        if (msg.path) {
+        // Only the log the CLI itself reports: the webview's path is not trusted.
+        const logPath = (await fetchStatus())?.log?.path;
+        if (msg.path && logPath && msg.path === logPath) {
           const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(msg.path));
           await vscode.window.showTextDocument(doc, { preview: true });
         } else {
           vscode.window.showInformationMessage(hostMessages(vscode.env.language).logDisabled);
         }
       } else if (msg.type === "open-external") {
-        if (msg.url) { await vscode.env.openExternal(vscode.Uri.parse(msg.url)); }
+        // Allowlisted: a URI from the webview could be command:, file: or anything.
+        if (typeof msg.url === "string" && msg.url.startsWith(ISSUES_URL)) {
+          await vscode.env.openExternal(vscode.Uri.parse(msg.url));
+        }
       } else if (msg.type === "kill-server") {
         await run(["restart", "--pids", String(msg.pid)]);
         this.post({ type: "status", data: await fetchStatus() });   // Refresh the list.
