@@ -697,7 +697,13 @@ def cmd_budget(args) -> int:
     if getattr(args, "reset", False):
         config.set_hook_budget(None)
     elif args.set is not None:
-        config.set_hook_budget(max(0, int(args.set)))
+        # 0 means NO limit: clamping a negative to it turned a typo into
+        # "inject everything". A negative is refused instead.
+        if int(args.set) < 0:
+            print("budget must be 0 (no limit) or a positive number of tokens",
+                  file=sys.stderr)
+            return 2
+        config.set_hook_budget(int(args.set))
     env = (os.environ.get("HIPERCAMPO_HOOK_BUDGET") or "").strip()
     persisted = config.hook_budget_persisted()
     if env.isdigit():
@@ -707,7 +713,8 @@ def cmd_budget(args) -> int:
     else:
         effective, source = 350, "default"
     print(json.dumps({"hook_budget": effective, "source": source,
-                      "saved": persisted, "default": 350}, ensure_ascii=False))
+                      "saved": persisted, "default": 350,
+                      "unlimited": effective == 0}, ensure_ascii=False))
     return 0
 
 
@@ -1194,7 +1201,7 @@ def main(argv=None) -> int:
     rs.add_argument("--pids", help="close ONLY these pids (comma-separated); "
                                    "by default, all of them")
     bg = sub.add_parser("budget", help="view or set the hook's token budget")
-    bg.add_argument("--set", type=int, help="set the budget (tokens per turn)")
+    bg.add_argument("--set", type=int, help="set the budget (tokens per turn; 0 = no limit)")
     bg.add_argument("--reset", action="store_true", help="go back to the factory default (350)")
     # Per-project opt-in. hipercampo does not switch itself on in a project nobody
     # asked it to; these are how you say yes (and the viewer calls them).
