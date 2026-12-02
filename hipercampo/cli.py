@@ -111,6 +111,15 @@ _IDE_BLOCK = re.compile(r"<([a-zA-Z]+[_-][a-zA-Z_-]+)\b[^>]*>.*?</\1\s*>", re.S)
 
 
 def cmd_hook(_args) -> int:
+    """The hook, with its project in force for the whole run (see _cmd_hook)."""
+    from .support import config as _config
+    try:
+        return _cmd_hook(_args)
+    finally:
+        _config.set_current_project(None)
+
+
+def _cmd_hook(_args) -> int:
     """SYNAPTIC mode: built for Claude Code's UserPromptSubmit hook.
 
     Reads the hook's JSON from stdin, decides what's needed (assist), and
@@ -144,6 +153,9 @@ def cmd_hook(_args) -> int:
     from .support import config as _config
     cwd = payload.get("cwd")
     project = cwd if isinstance(cwd, str) and cwd else os.getcwd()
+    # Every check below (pause on recall's reinforcement included) is about
+    # THIS project, not the directory the hook process happened to start in.
+    _config.set_current_project(project)
     if not _config.project_enabled(project):
         print("{}")
         return 0

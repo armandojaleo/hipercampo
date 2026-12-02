@@ -121,6 +121,23 @@ def _update_registry(path: str, header: str, entry: str, on: bool) -> None:
         _write_registry(path, header, entries)
 
 
+# The project this process is acting for, when it is not the cwd. The hook is
+# told its project in the payload; without this, the gate used the payload's
+# directory and every write inside asked about the hook process's own cwd.
+_CURRENT_PROJECT: str | None = None
+
+
+def set_current_project(path: str | None) -> None:
+    """Make `path` the default project for paused()/project_enabled() (None
+    goes back to the cwd)."""
+    global _CURRENT_PROJECT
+    _CURRENT_PROJECT = path or None
+
+
+def _here(path: str | None) -> str:
+    return path or _CURRENT_PROJECT or os.getcwd()
+
+
 def paused_projects() -> list[str]:
     """The directories currently PAUSED, or [] if none. Raises
     RegistryUnreadable if the file exists but cannot be read."""
@@ -144,7 +161,7 @@ def paused(path: str | None = None) -> bool:
     if os.environ.get("HIPERCAMPO_PAUSED", "") not in ("", "0", "false", "False"):
         return True
     try:
-        return _normalise(path or os.getcwd()) in paused_projects()
+        return _normalise(_here(path)) in paused_projects()
     except RegistryUnreadable:
         return True              # cannot tell: not recording is the safe side
 
@@ -157,7 +174,7 @@ def set_paused(on: bool, path: str | None = None) -> bool:
         _update_registry(_paused_projects_file(),
                          "# Projects where hipercampo is paused ('do not record' mode).\n"
                          "# Managed by the viewer and by `hipercampo pause`/`resume`.\n",
-                         _normalise(path or os.getcwd()), on)
+                         _normalise(_here(path)), on)
     except OSError:
         pass                     # the state read back below says what really holds
     return paused(path)
@@ -278,7 +295,7 @@ def project_enabled(path: str | None = None) -> bool:
     except RegistryUnreadable:
         return False             # cannot tell: staying quiet is the safe side
     if registry is not None:
-        return _normalise(path or os.getcwd()) in registry
+        return _normalise(_here(path)) in registry
     return _has_existing_memory()
 
 
