@@ -94,5 +94,110 @@ def test_unknown_questions_are_not_answered_by_any_stored_fact():
         assert not any(A.mentions(q, k) for _, _, k in FACTS), q
 
 
+# --- exposure: did the model actually SEE a candidate before it answered? --------
+# Without this, "0 invented" on UNKNOWN questions cannot tell "it rejected the
+# weak candidates" from "it never called the tool". Shapes below are copied from
+# a real `claude -p --output-format stream-json --verbose` run (2026-12-02).
+
+def _line(**e):
+    return json.dumps(e)
+
+
+def _stream(*events):
+    return "\n".join(events) + "\n"
+
+
+def _use(i, name, inp=None):
+    return _line(type="assistant", message={"content": [
+        {"type": "tool_use", "id": i, "name": name, "input": inp or {}}]})
+
+
+def _result(i, content):
+    return _line(type="user", message={"content": [
+        {"type": "tool_result", "tool_use_id": i, "content": content}]})
+
+
+_FINAL = _line(type="result", subtype="success", is_error=False, result="UNKNOWN",
+               num_turns=7, total_cost_usd=0.0996,
+               usage={"input_tokens": 60, "cache_read_input_tokens": 207992,
+                      "cache_creation_input_tokens": 100, "output_tokens": 40},
+               modelUsage={"claude-haiku-4-5": {}})
+_WEAK = ('{\n  "id": 2,\n  "text": "The database is PostgreSQL 16",\n'
+         '  "score": 0.106,\n  "low_confidence": true\n}')
+
+
+def test_commands_ask_for_the_event_stream():
+    cmd = A.command("q?", "haiku", "mcp", "cfg.json")
+    assert cmd[cmd.index("--output-format") + 1] == "stream-json"
+    assert "--verbose" in cmd, "stream-json in -p mode requires --verbose"
+
+
+def test_a_flagged_candidate_from_hc_recall_counts_as_seen_and_flagged():
+    out = _stream(
+        _line(type="system", subtype="init"),
+        _use("t1", "ToolSearch"), _result("t1", [{"type": "tool_reference",
+                                                  "tool_name": "mcp__hipercampo__hc_recall"}]),
+        _use("t2", "mcp__hipercampo__hc_recall", {"query": "ORM"}),
+        _result("t2", [{"type": "text", "text": _WEAK}]),
+        _use("t3", "Glob"), _result("t3", "No files found"),
+        # seen in the real run: a denied tool's event carries `message` as a STRING
+        _line(type="system", subtype="permission_denied", tool_name="Bash",
+              message="This Bash command contains multiple operations."),
+        _FINAL)
+    r = A.parse_stream(out)
+    assert r["answer"] == "UNKNOWN" and r["turns"] == 7 and r["cost"] == 0.0996
+    assert r["tokens"] == 60 + 207992 + 100 + 40
+    assert r["tools"] == ["ToolSearch", "mcp__hipercampo__hc_recall", "Glob"]
+    assert r["offered"] is True and r["flagged"] is True
+
+
+def test_only_hipercampo_results_count_and_an_empty_recall_offers_nothing():
+    # A Bash/Grep output that happens to contain the words must not count, and
+    # an abstention ([]) is not an exposure.
+    out = _stream(
+        _use("t1", "Bash"), _result("t1", '"id": 4, "low_confidence": true'),
+        _use("t2", "mcp__hipercampo__hc_recall"), _result("t2", [{"type": "text", "text": "[]"}]),
+        _FINAL)
+    r = A.parse_stream(out)
+    assert r["offered"] is False and r["flagged"] is False
+
+
+def test_an_unflagged_candidate_is_offered_but_not_flagged():
+    strong = '{\n  "id": 4,\n  "text": "The mobile app is written in Flutter",\n  "score": 0.4\n}'
+    out = _stream(_use("t1", "mcp__hipercampo__hc_assist"),
+                  _result("t1", '{"action": "recall", "result": [' + strong + ']}'), _FINAL)
+    r = A.parse_stream(out)
+    assert r["offered"] is True and r["flagged"] is False
+
+
+def test_a_run_without_a_result_event_is_an_error():
+    r = A.parse_stream(_stream(_line(type="system", subtype="init")))
+    assert r["error"], r
+
+
+def test_the_hook_output_says_whether_it_offered_and_whether_it_flagged():
+    weak = json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
+        "additionalContext": "[memory - recall] it's a question; only weak matches, "
+                             "judge them\n- The weekly release goes out on Tuesdays."}})
+    strong = json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
+        "additionalContext": "[memory - recall] it's a question and there's relevant "
+                             "memory\n- The mobile app is written in Flutter."}})
+    assert A.hook_offer(weak) == {"offered": True, "flagged": True}
+    assert A.hook_offer(strong) == {"offered": True, "flagged": False}
+    assert A.hook_offer("") == {"offered": False, "flagged": False}
+
+
+def test_rejection_is_counted_among_the_runs_that_were_exposed():
+    rows = [dict(arm="mcp", set="unknown", verdict=v, offered=o, flagged=f)
+            for v, o, f in [("correct", True, True), ("invented", True, True),
+                            ("correct", True, False), ("correct", False, False),
+                            ("invented", False, False)]]
+    rows.append(dict(arm="mcp", set="known", verdict="correct", offered=True, flagged=True))
+    e = A.exposure(rows)["mcp"]
+    assert e == {"n": 5, "flagged": 2, "invented_when_flagged": 1,
+                 "unflagged": 1, "invented_when_unflagged": 0,
+                 "not_offered": 2, "invented_when_not_offered": 1}, e
+
+
 if __name__ == "__main__":
     run_tests(globals())

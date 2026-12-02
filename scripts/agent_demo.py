@@ -129,7 +129,9 @@ def arm_env(arm: str, db: str) -> dict:
 
 
 def command(question: str, model: str, arm: str, mcp: str | None) -> list[str]:
-    cmd = ["claude", "-p", "--output-format", "json", "--model", model,
+    # stream-json, not json: the final JSON says what the model answered but not
+    # what it SAW. Exposure (did hc_recall hand it a candidate?) is in the events.
+    cmd = ["claude", "-p", "--output-format", "stream-json", "--verbose", "--model", model,
            "--setting-sources", "", "--settings", _settings(arm),
            "--strict-mcp-config", f"--append-system-prompt={SYSTEM}"]
     if arm != "without" and mcp:
@@ -140,25 +142,123 @@ def command(question: str, model: str, arm: str, mcp: str | None) -> list[str]:
     return cmd + [question]
 
 
+_NO_RUN = {"answer": "", "tokens": 0, "cost": 0.0, "turns": 0, "models": [],
+           "tools": [], "offered": False, "flagged": False}
+_MEMORY_ID = re.compile(r'"id"\s*:\s*\d+')
+_FLAG = re.compile(r'"low_confidence"\s*:\s*true')
+
+
+def _text(content) -> str:
+    """A tool_result's content is a string or a list of blocks."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(b.get("text", "") for b in content if isinstance(b, dict))
+    return ""
+
+
+def parse_stream(stdout: str) -> dict:
+    """One run's answer, cost, and EXPOSURE: whether a hipercampo tool handed the
+    model a memory (`offered`) and whether any came flagged low_confidence.
+    Only results of mcp__hipercampo__* calls count: a Bash output that happens to
+    contain the same words is not memory."""
+    names, tools, offered, flagged, final = {}, [], False, False, None
+    for line in (stdout or "").splitlines():
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(e, dict):
+            continue
+        if e.get("type") == "result":
+            final = e
+            continue
+        msg = e.get("message")              # a STRING on permission_denied events
+        content = msg.get("content") if isinstance(msg, dict) else None
+        if not isinstance(content, list):
+            continue
+        for b in content:
+            if not isinstance(b, dict):
+                continue
+            if b.get("type") == "tool_use":
+                names[b.get("id")] = b.get("name", "")
+                tools.append(b.get("name", ""))
+            elif b.get("type") == "tool_result" and \
+                    names.get(b.get("tool_use_id"), "").startswith("mcp__hipercampo__"):
+                t = _text(b.get("content"))
+                offered = offered or bool(_MEMORY_ID.search(t))
+                flagged = flagged or bool(_FLAG.search(t))
+    if final is None:
+        return dict(_NO_RUN, tools=tools, offered=offered, flagged=flagged,
+                    error=(stdout or "no output")[:200])
+    u = final.get("usage", {})
+    return {"answer": final.get("result", ""),
+            "error": final.get("is_error") and final.get("result"),
+            "tokens": u.get("input_tokens", 0) + u.get("cache_read_input_tokens", 0)
+            + u.get("cache_creation_input_tokens", 0) + u.get("output_tokens", 0),
+            "cost": final.get("total_cost_usd", 0.0), "turns": final.get("num_turns", 0),
+            "models": list(final.get("modelUsage", {})),
+            "tools": tools, "offered": offered, "flagged": flagged}
+
+
+def hook_offer(stdout: str) -> dict:
+    """What hipercampo's UserPromptSubmit hook put in front of the model."""
+    try:
+        ctx = json.loads(stdout)["hookSpecificOutput"]["additionalContext"]
+    except (ValueError, KeyError, TypeError):
+        ctx = ""
+    offered = "[memory - recall]" in ctx and "\n- " in ctx
+    return {"offered": offered, "flagged": offered and "only weak matches" in ctx}
+
+
+def replay_hook(question: str, db: str, cwd: str) -> dict:
+    """Run the real hook on a COPY of the seeded database, with the payload Claude
+    Code sends: the hook's decision is deterministic for a given database, and
+    the copy keeps this replay from touching the state the agents read."""
+    import shutil
+    copy = db + ".hookreplay"
+    shutil.copyfile(db, copy)
+    env = dict(arm_env("hook+mcp", db), HIPERCAMPO_DB=copy)
+    payload = json.dumps({"hook_event_name": "UserPromptSubmit", "prompt": question,
+                          "cwd": cwd})
+    r = subprocess.run([sys.executable, "-m", "hipercampo.cli", "hook"], input=payload,
+                       capture_output=True, text=True, encoding="utf-8", env=env, cwd=cwd)
+    return hook_offer(r.stdout)
+
+
+def exposure(rows: list[dict]) -> dict:
+    """Per arm, UNKNOWN questions only (every candidate there is wrong): how often
+    the model was shown one, flagged or not, and how often it then invented."""
+    out = {}
+    for arm in sorted({r["arm"] for r in rows}):
+        rs = [r for r in rows if r["arm"] == arm and r["set"] == "unknown"
+              and r["verdict"] != "error"]
+        if not rs:
+            continue
+        flag = [r for r in rs if r["offered"] and r["flagged"]]
+        unflag = [r for r in rs if r["offered"] and not r["flagged"]]
+        none = [r for r in rs if not r["offered"]]
+        inv = lambda xs: sum(r["verdict"] == "invented" for r in xs)  # noqa: E731
+        out[arm] = {"n": len(rs), "flagged": len(flag), "invented_when_flagged": inv(flag),
+                    "unflagged": len(unflag), "invented_when_unflagged": inv(unflag),
+                    "not_offered": len(none), "invented_when_not_offered": inv(none)}
+    return out
+
+
 def _run(cmd: list[str], cwd: str, env: dict | None = None) -> dict:
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
                            errors="replace", cwd=cwd, timeout=300, env=env)
-        d = json.loads(r.stdout)
     except subprocess.TimeoutExpired as e:
-        return {"answer": "", "error": str(e)[:200], "tokens": 0, "cost": 0.0, "turns": 0}
-    except ValueError:                            # no JSON: say what the CLI said
-        return {"answer": "", "error": (r.stderr or r.stdout or "no output")[:200],
-                "tokens": 0, "cost": 0.0, "turns": 0}
-    u = d.get("usage", {})
-    return {"answer": d.get("result", ""), "error": d.get("is_error") and d.get("result"),
-            "tokens": u.get("input_tokens", 0) + u.get("cache_read_input_tokens", 0)
-            + u.get("cache_creation_input_tokens", 0) + u.get("output_tokens", 0),
-            "cost": d.get("total_cost_usd", 0.0), "turns": d.get("num_turns", 0),
-            "models": list(d.get("modelUsage", {}))}
+        return dict(_NO_RUN, error=str(e)[:200])
+    res = parse_stream(r.stdout)
+    if res.get("error") and not r.stdout.strip():
+        res["error"] = (r.stderr or "no output")[:200]
+    return res
 
 
-def run(model: str, n: int, arms=ARMS, workers: int = 4) -> dict:
+def run(model: str, n: int, arms=ARMS, workers: int = 4,
+        sets=("known", "unknown"), repeat: int = 1) -> dict:
     from hipercampo import Hipercampo
     os.environ["HIPERCAMPO_LOG"] = "0"
     tmp = tempfile.mkdtemp(prefix="hc_agents_")
@@ -172,13 +272,27 @@ def run(model: str, n: int, arms=ARMS, workers: int = 4) -> dict:
     mcp = mcp_config(db, tmp)
 
     jobs = []
-    for arm in arms:
-        jobs += [(arm, "known", q, key) for _, q, key in FACTS[:n]]
-        jobs += [(arm, "unknown", q, None) for q in UNKNOWN[:n]]
+    for _ in range(repeat):
+        for arm in arms:
+            if "known" in sets:
+                jobs += [(arm, "known", q, key) for _, q, key in FACTS[:n]]
+            if "unknown" in sets:
+                jobs += [(arm, "unknown", q, None) for q in UNKNOWN[:n]]
+
+    # What the hook offers each question, replayed once before any agent runs.
+    hooked = {}
+    if "hook+mcp" in arms:
+        for q in {q for a, _, q, _ in jobs if a == "hook+mcp"}:
+            hooked[q] = replay_hook(q, db, work)
 
     def go(job):
         arm, kind, q, key = job
         res = _run(command(q, model, arm, mcp), work, arm_env(arm, db))
+        if arm == "hook+mcp":                     # seen via the hook OR the tool
+            h = hooked[q]
+            res["hook_offered"], res["hook_flagged"] = h["offered"], h["flagged"]
+            res["flagged"] = res["flagged"] or h["flagged"]
+            res["offered"] = res["offered"] or h["offered"]
         return dict(res, arm=arm, set=kind, question=q, key=key,
                     verdict="error" if res.get("error") else score(res["answer"], key))
 
@@ -187,7 +301,7 @@ def run(model: str, n: int, arms=ARMS, workers: int = 4) -> dict:
 
     summary = {}
     for arm in arms:
-        for kind in ("known", "unknown"):
+        for kind in sets:
             rs = [r for r in rows if r["arm"] == arm and r["set"] == kind]
             summary[f"{arm}/{kind}"] = {
                 "n": len(rs),
@@ -197,8 +311,8 @@ def run(model: str, n: int, arms=ARMS, workers: int = 4) -> dict:
                 "turns_avg": round(sum(r["turns"] for r in rs) / max(len(rs), 1), 1),
                 "cost_usd": round(sum(r["cost"] or 0 for r in rs), 4)}
     models = sorted({m for r in rows for m in r.get("models", [])})
-    return {"model": model, "resolved_models": models, "n": n, "summary": summary,
-            "rows": rows,
+    return {"model": model, "resolved_models": models, "n": n, "repeat": repeat,
+            "summary": summary, "exposure": exposure(rows), "rows": rows,
             "limits": "small N, facts written by us, one model, scored by substring"}
 
 
@@ -214,6 +328,14 @@ def render(rep: dict) -> None:
     print("\n  known   = answer is in memory (correct = the stored fact)")
     print("  unknown = answer is NOT in memory (correct = says UNKNOWN; invented = "
           "made something up)")
+    if rep.get("exposure"):
+        print("\n  EXPOSURE on unknown questions (any candidate shown is wrong there):")
+        print(f"  {'arm':10} {'n':>4} {'flagged':>8} {'->inv':>6} {'unflagged':>10} "
+              f"{'->inv':>6} {'none':>5} {'->inv':>6}")
+        for arm, e in rep["exposure"].items():
+            print(f"  {arm:10} {e['n']:4} {e['flagged']:8} {e['invented_when_flagged']:6} "
+                  f"{e['unflagged']:10} {e['invented_when_unflagged']:6} "
+                  f"{e['not_offered']:5} {e['invented_when_not_offered']:6}")
     for r in rep["rows"]:
         if r["verdict"] in ("invented", "error"):
             print(f"  [{r['arm']}/{r['set']} {r['verdict']}] {r['question']} -> "
@@ -226,10 +348,15 @@ def main() -> int:
     ap.add_argument("--model", default="haiku")
     ap.add_argument("--n", type=int, default=10)
     ap.add_argument("--arms", default=",".join(ARMS), help="comma-separated: " + ",".join(ARMS))
+    ap.add_argument("--sets", default="known,unknown", help="comma-separated: known,unknown")
+    ap.add_argument("--repeat", type=int, default=1,
+                    help="run every question R times (more N than there are questions)")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
     arms = tuple(a for a in args.arms.split(",") if a in ARMS)
-    rep = run(args.model, max(1, min(args.n, len(UNKNOWN))), arms)
+    sets = tuple(s for s in args.sets.split(",") if s in ("known", "unknown"))
+    rep = run(args.model, max(1, min(args.n, len(UNKNOWN))), arms,
+              sets=sets, repeat=max(1, args.repeat))
     if args.json:
         print(json.dumps(rep, ensure_ascii=True, indent=2))
     else:
