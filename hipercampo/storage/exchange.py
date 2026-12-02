@@ -66,7 +66,7 @@ import sys
 import time
 from typing import Any, Iterator
 
-from ..core.vsa import to_blob
+from ..core.vsa import D, to_blob
 
 FORMAT = 1
 
@@ -325,6 +325,47 @@ def _merge_memory(local: sqlite3.Row, inc: dict) -> tuple[dict, list[dict]]:
     return changes, overwritten
 
 
+def _blob_ok(b64: Any) -> bool:
+    """A carried vector must decode to exactly one packed hypervector. `recall`
+    stacks the whole context into one N x 1250 matrix, so a single blob of any
+    other size would make every query in that context raise."""
+    if not isinstance(b64, str):
+        return False
+    try:
+        return len(base64.b64decode(b64, validate=True)) == D // 8
+    except ValueError:
+        return False
+
+
+def _valid(rec: dict) -> bool:
+    """Is this record safe to land, and is it what it says it is?
+
+    The uid is RECOMPUTED from the content and must match the one in the file.
+    Trusting the file's uid let a record with any text merge over whichever
+    local memory that uid belonged to. A mismatch is corruption or forgery, and
+    either way the record is refused rather than corrected: links in the same
+    file point at the uid it claims, not at the one its content has.
+    """
+    ns = rec.get("namespace")
+    if not isinstance(ns, str) or not isinstance(rec.get("uid"), str):
+        return False
+    t = rec["t"]
+    if t == "memory":
+        text, kind = rec.get("text"), rec.get("kind")
+        if not isinstance(text, str) or not isinstance(kind, str) or not text:
+            return False
+        if rec.get("hv") is not None and not _blob_ok(rec["hv"]):
+            return False
+        return memory_uid(ns, kind, text) == rec["uid"]
+    if t == "fact":
+        try:
+            expected = fact_uid(ns, rec.get("fields"))
+        except (TypeError, ValueError):
+            return False
+        return _blob_ok(rec.get("hv")) and expected == rec["uid"]
+    return True
+
+
 def import_from(src: str, db_path: str, namespace: str | None = None,
                 all_namespaces: bool = False, dry_run: bool = True) -> dict:
     """Merges an export into the local memory.
@@ -350,13 +391,16 @@ def import_from(src: str, db_path: str, namespace: str | None = None,
         "memories": {"new": 0, "merged": 0, "unchanged": 0},
         "facts": {"new": 0, "unchanged": 0},
         "links": {"new": 0, "existing": 0, "dangling": 0},
-        "overwrites": [], "skipped_namespaces": {},
+        "overwrites": [], "skipped_namespaces": {}, "invalid": 0,
     }
 
     wanted: list[dict] = []
     for rec in records:
         ns = rec.get("namespace", "default")
         if all_namespaces or ns == target:
+            if rec["t"] in ("memory", "fact") and not _valid(rec):
+                report["invalid"] += 1
+                continue
             wanted.append(rec)
         else:
             report["skipped_namespaces"][ns] = report["skipped_namespaces"].get(ns, 0) + 1
@@ -385,6 +429,10 @@ def import_from(src: str, db_path: str, namespace: str | None = None,
         # uid -> local id, filled as records land. Links and fact_id resolve
         # through this and never through an id that came out of the file.
         resolved: dict[str, int] = {u: r["id"] for u, r in local_mem.items()}
+        # Which context each resolved uid lives in. A link may only join two
+        # memories of its OWN context: otherwise a record could stitch this
+        # context onto another project's memories, which import must never write.
+        home: dict[str, str] = {u: r["namespace"] for u, r in local_mem.items()}
 
         db.execute("BEGIN")
 
@@ -425,6 +473,7 @@ def import_from(src: str, db_path: str, namespace: str | None = None,
                      rec.get("dormant", 0),
                      local_facts.get(rec.get("fact_uid", "")), rec["namespace"]))
                 resolved[uid] = int(cur.lastrowid or 0)
+                home[uid] = rec["namespace"]
                 continue
 
             changes, overwritten = _merge_memory(local, rec)
@@ -442,8 +491,11 @@ def import_from(src: str, db_path: str, namespace: str | None = None,
                        (*changes.values(), local["id"]))
 
         for rec in pending_links:
-            src_id, dst_id = resolved.get(rec["src"]), resolved.get(rec["dst"])
-            if src_id is None or dst_id is None or src_id == dst_id:
+            src_uid, dst_uid = str(rec.get("src", "")), str(rec.get("dst", ""))
+            src_id, dst_id = resolved.get(src_uid), resolved.get(dst_uid)
+            if (src_id is None or dst_id is None or src_id == dst_id
+                    or home.get(src_uid) != rec.get("namespace")
+                    or home.get(dst_uid) != rec.get("namespace")):
                 # An endpoint this machine has never seen. Reported, not
                 # invented: a link pointing at the wrong memory is worse than
                 # a missing one, and reindex can re-derive proximity anyway.

@@ -364,5 +364,88 @@ def test_the_cli_pipes_through_stdout_and_stdin():
     assert _texts(_B) == _texts(_A), "the piped log did not arrive intact"
 
 
+def _write_log(*records) -> None:
+    with open(_OUT, "w", encoding="utf-8") as f:
+        f.write(json.dumps({"hipercampo": exchange.FORMAT}) + "\n")
+        for rec in records:
+            f.write(json.dumps(rec) + "\n")
+
+
+def test_a_malformed_vector_costs_one_record_not_the_memory():
+    """`recall` stacks every vector of the context into one N x 1250 matrix. A
+    single imported blob of the wrong size made that reshape raise on EVERY
+    query: one valid JSON line took the whole context down, which is the
+    opposite of what the format promises. It must be refused and counted."""
+    import base64
+    _wipe()
+    b = _store(_B)
+    _add(b, "the deploy uses postgres 16 in production")
+    b.close()
+    text = "an innocent looking imported note"
+    _write_log({"t": "memory", "uid": exchange.memory_uid(_NS, "episodic", text),
+                "text": text, "kind": "episodic", "namespace": _NS,
+                "hv": base64.b64encode(b"abcd").decode()})
+
+    report = exchange.import_from(_OUT, _B, namespace=_NS, dry_run=False)
+
+    assert report["memories"]["new"] == 0, report
+    assert report["invalid"] == 1, report
+    s = _store(_B)
+    try:
+        rows = s.db.execute("SELECT hv FROM memories WHERE namespace=?", (_NS,)).fetchall()
+        assert s.matrix(rows).shape == (1, 1250), "the context can no longer be searched"
+    finally:
+        s.close()
+
+
+def test_a_forged_uid_cannot_bury_a_different_memory():
+    """The uid is a hash of the content, so the importer recomputes it instead of
+    trusting the one in the file. Trusting it let a record whose TEXT was
+    "any note" merge over an unrelated local memory — superseded, dormant,
+    importance zero — and the report even showed the incoming text, so a dry
+    run could not tell which local memory was about to fall."""
+    _wipe()
+    b = _store(_B)
+    victim_text = "the deploy uses postgres 16 in production"
+    _add(b, victim_text, importance=0.9)
+    b.close()
+    _write_log({"t": "memory", "uid": exchange.memory_uid(_NS, "episodic", victim_text),
+                "text": "any note", "kind": "episodic", "namespace": _NS,
+                "last_access": 9e12, "superseded": 1, "dormant": 1, "importance": 0.0})
+
+    report = exchange.import_from(_OUT, _B, namespace=_NS, dry_run=False)
+
+    victim = _row(_B, victim_text)
+    assert (victim["superseded"], victim["dormant"], victim["importance"]) == (0, 0, 0.9), (
+        f"an unrelated memory was overwritten: {dict(victim)}")
+    assert report["overwrites"] == [], report
+
+
+def test_a_link_cannot_stitch_onto_another_context():
+    """Endpoints resolve against every local memory, of every context. A link
+    record of THIS context whose far end is another project's memory would be a
+    write across contexts, which import must never do: it is dropped as dangling."""
+    _wipe()
+    b = _store(_B, namespace="other-project")
+    foreign = "a secret belonging to a different project"
+    _add(b, foreign)
+    b.close()
+    mine = "a note of this project"
+    _write_log({"t": "memory", "uid": exchange.memory_uid(_NS, "episodic", mine),
+                "text": mine, "kind": "episodic", "namespace": _NS},
+               {"t": "link", "namespace": _NS, "weight": 1.0,
+                "src": exchange.memory_uid(_NS, "episodic", mine),
+                "dst": exchange.memory_uid("other-project", "episodic", foreign)})
+
+    report = exchange.import_from(_OUT, _B, namespace=_NS, dry_run=False)
+
+    assert report["links"] == {"new": 0, "existing": 0, "dangling": 1}, report
+    db = sqlite3.connect(_B)
+    try:
+        assert db.execute("SELECT COUNT(*) FROM links").fetchone()[0] == 0
+    finally:
+        db.close()
+
+
 if __name__ == "__main__":
     raise SystemExit(run_tests(globals()))
