@@ -36,6 +36,10 @@ Measured with Playwright at 300px, the side bar's usual width, before touching a
   once, view-specific controls, and context-name contrast ≥ 3:1 on light and dark.
   Each was seen failing against the previous viewer (the dark-theme contrast test
   excepted: it passed before too, and guards the fix from regressing dark).
+- **Two keys the CLI never sent.** The status panel read `p.arranque` (the CLI emits `started_at`), so every server said "since ?"; the token chart read `x.etiqueta` (the CLI emits `label`), so every readout was blank. The contract test did not cover either list; it now does, against a real server process, and both e2e checks render them.
+- **A budget of 0 is "no limit", and now says so.** It was displayed as 350, and the "−" button could send 0 and switch the limit off. It stops at 50.
+- One fact without `fields` no longer leaves the Facts view stuck on "Reading facts…".
+- Host side, same release: the CLI cannot import a planted `hipercampo/` module, the `.bak-hipercampo` backup never follows a planted link and is owner-only, the CSP forbids forms and `<base>`, and the release workflow packages with a read-only token.
 - Not verified: inside VS Code itself. The checks ran on the same page outside it, with
   the theme variables of each palette injected.
 

@@ -96,6 +96,57 @@ def test_tokens_summary_has_every_key_the_viewer_reads():
         f"available: {sorted(summary)}")
 
 
+def test_token_series_has_every_key_the_viewer_reads():
+    """The chart's hover reads `x.<key>` off each `tokens.series` item. It read
+    `x.etiqueta` while the CLI emits `label`: every bar's label came out empty,
+    with no test on either side."""
+    import hipercampo.support.audit as audit
+    _DB.parent.mkdir(parents=True, exist_ok=True)
+    audit.set_logfile(str(_DB))
+    audit.log("tokens", "120 tok injected (of 300)")
+    series = _cli("tokens")["series"]
+    assert series, "no series to bind against: the check would be vacuous"
+    js = VIEWER.read_text(encoding="utf-8", errors="replace")
+    start = js.find('class="tbar"')
+    panel = js[start - 800:js.find("pointerleave", start)]
+    wanted = set(re.findall(r"\bx\.([a-z_]+)", panel))
+    assert wanted, "found no x.* reads: the panel moved, update this test"
+    missing = wanted - set(series[0])
+    assert not missing, (
+        f"the viewer reads series keys `tokens` does not emit: {sorted(missing)}\n"
+        f"available: {sorted(series[0])}")
+
+
+def test_server_entries_have_every_key_the_viewer_reads():
+    """The status panel reads `p.<key>` off each `status.mcp.servers` item. It
+    read `p.arranque` while the CLI emits `started_at`, so every server showed
+    "since ?". A real server is started, so the list cannot be empty."""
+    env = dict(os.environ)
+    env["HIPERCAMPO_DB"] = str(_DB)
+    _DB.parent.mkdir(parents=True, exist_ok=True)
+    srv = subprocess.Popen([sys.executable, "-m", "hipercampo.server"], cwd=ROOT, env=env,
+                           stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
+    try:
+        servers = []
+        for _ in range(40):                        # the process list can lag a moment
+            servers = [x for x in _cli("status")["mcp"]["servers"] if x["pid"] == srv.pid]
+            if servers:
+                break
+        assert servers, "the server we started is not listed: the check would be vacuous"
+    finally:
+        srv.kill()
+        srv.wait(timeout=10)
+    js = VIEWER.read_text(encoding="utf-8", errors="replace")
+    at = js.find('data-cmd="kill"')
+    wanted = set(re.findall(r"\bp\.([a-z_]+)", js[at - 1500:at + 800]))
+    assert wanted, "found no p.* reads: the panel moved, update this test"
+    missing = wanted - set(servers[0])
+    assert not missing, (
+        f"the viewer reads server keys `status` does not emit: {sorted(missing)}\n"
+        f"available: {sorted(servers[0])}")
+
+
 def _render_body(name: str) -> str:
     """The body of a render function in viewer.js, so a `x.key` scan stays inside
     the panel that owns `x`. Single-letter names are reused all over the file, and

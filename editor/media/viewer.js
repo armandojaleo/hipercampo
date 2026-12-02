@@ -73,7 +73,7 @@
       tMediaVs: "Media por inyección vs. presupuesto",
       tMedia: "media", tPresupHook: "presupuesto hook", tPresupId: "presupuesto identidad",
       tReset: "reset", matarServidor: "Cerrar este servidor (el cliente lo relanza al usarlo)",
-      tTok: "tok", tTokTurno: "tok/turno",
+      tTok: "tok", tTokTurno: "tok/turno", tSinLimite: "sin límite",
       tHistoria: (n) => `Historia (${n} inyecciones · rojo = sobre presupuesto)`,
       tEstimacion: (m) => `Siempre es una <b>estimación</b> y lo dice: ${m}. El tokenizador de Claude no es público; solo su API es exacta.`,
       leyendoRegistro: "Leyendo el registro…",
@@ -213,7 +213,7 @@
       tMediaVs: "Average per injection vs. budget",
       tMedia: "average", tPresupHook: "hook budget", tPresupId: "identity budget",
       tReset: "reset", matarServidor: "Close this server (the client relaunches it on use)",
-      tTok: "tok", tTokTurno: "tok/turn",
+      tTok: "tok", tTokTurno: "tok/turn", tSinLimite: "no limit",
       tHistoria: (n) => `History (${n} injections · red = over budget)`,
       tEstimacion: (m) => `Always an <b>estimate</b>, and it says so: ${m}. Claude's tokenizer isn't public; only its API is exact.`,
       leyendoRegistro: "Reading the log…",
@@ -1267,7 +1267,7 @@
             ? ` <span class="sbadge-old" title="${L.sMcpViejoAviso}">${L.sMcpViejo(esc(p.version || ""))}</span>`
             : "";
           return `<div class="srv"><span class="who">${quien}${aviso}</span>`
-            + `<span class="when">${L.sDesde(p.arranque ? fecha(p.arranque) : "?")} · pid ${p.pid}</span>${cerrar}</div>`;
+            + `<span class="when">${L.sDesde(p.started_at ? fecha(p.started_at) : "?")} · pid ${p.pid}</span>${cerrar}</div>`;
         }).join(""))
       + `</div>`
       + `<div class="scard"><h3>${L.hRegistro}</h3>`
@@ -1300,6 +1300,9 @@
     const c = $("view-tokens");
     if (!d) { c.innerHTML = `<p class="hint">${L.calculandoFactura}</p>`; return; }
     const s = d.summary || {}, serie = d.series || [];
+    // 0 means NO limit in the hook. `|| 350` displayed it as the default, so a
+    // memory injecting without a brake looked capped.
+    const sinLimite = s.hook_budget === 0;
     const media = s.avg_per_injection || 0, presup = s.hook_budget || 350;
     const usoPct = Math.min(100, Math.round((media / presup) * 100));
     const ult = serie.slice(-48);
@@ -1325,7 +1328,7 @@
       + `<div class="strow"><span></span><span class="slabel">${L.tMedia}</span><span class="sval">${media} ${L.tTok}</span></div>`
       + `<div class="strow"><span></span><span class="slabel">${L.tPresupHook}</span><span class="sval budget-row">`
       + `<span class="stepper"><button type="button" class="secondary" data-budget="-50" title="${L.bajar}" aria-label="${L.bajar}">−</button>`
-      + `<b>${presup}</b>`
+      + `<b>${sinLimite ? L.tSinLimite : presup}</b>`
       + `<button type="button" class="secondary" data-budget="50" title="${L.subir}" aria-label="${L.subir}">+</button></span>`
       + `<span class="unit">${L.tTokTurno}</span>`
       + `<button type="button" class="secondary" data-budget="reset" title="${L.resetTit}">${L.tReset}</button></span></div>`
@@ -1344,7 +1347,7 @@
         const b = e.target.closest(".tbar");
         if (!b) { ro.innerHTML = "&nbsp;"; return; }
         const x = ult[+b.dataset.i]; if (!x) return;
-        ro.textContent = `${x.tok} ${L.tTok} · ${x.etiqueta || ""} · ${x.ts}`;
+        ro.textContent = `${x.tok} ${L.tTok} · ${x.label || ""} · ${x.ts}`;
       });
       chart.addEventListener("pointerleave", () => { ro.innerHTML = "&nbsp;"; });
     }
@@ -1352,7 +1355,8 @@
       b.onclick = () => {
         const op = b.dataset.budget;
         if (op === "reset") vscode.postMessage({ type: "set-budget", reset: true });
-        else vscode.postMessage({ type: "set-budget", value: Math.max(0, presup + Number(op)) });
+        // Floor at 50: reaching 0 from the stepper would silently mean "no limit".
+        else vscode.postMessage({ type: "set-budget", value: Math.max(50, presup + Number(op)) });
       };
     });
   }
@@ -1439,7 +1443,12 @@
     const c = $("view-facts");
     if (!d) { c.innerHTML = `<p class="hint">${L.factsCargando}</p>`; return; }
     FACTS_DATA = d;
-    const fs = (d.facts || []).filter((f) => inScope(f.context));
+    // A fact without `fields` (a hand-edited or half-imported row) used to throw
+    // here and leave the whole view stuck on "Reading facts…".
+    const fs = (Array.isArray(d.facts) ? d.facts : [])
+      .filter((f) => f && typeof f === "object")
+      .map((f) => (f.fields && typeof f.fields === "object" ? f : { ...f, fields: {} }))
+      .filter((f) => inScope(f.context));
     if (!fs.length) { c.innerHTML = `<p class="hint">${L.factsVacio}</p>`; return; }
     const chip = (f) => {
       const s = f.fields.subject, p = f.fields.predicate, o = f.fields.object;

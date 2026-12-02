@@ -25,7 +25,7 @@ test("the token panel shows the counting method, not an empty hint", async ({ pa
         avg_per_injection: 409, hook_budget: 350, identity_budget: 500,
         estimated: true, method: "estimated at 3.7 characters per token",
       },
-      series: [{ ts: "2026-08-10 12:00:00", tok: 120, etiqueta: "injected" }],
+      series: [{ ts: "2026-08-10 12:00:00", tok: 120, label: "injected" }],
     },
   });
   const hint = page.locator("#view-tokens .hint").last();
@@ -151,3 +151,59 @@ test("an idea card flattens a multi-line consolidated memory instead of cutting 
     expect(text).toMatch(/…/);            // visibly cut, not silently truncated
     expect(errors).toEqual([]);
   });
+
+// --- the seams the contract test did not cover, and the budget's "no limit" ---------
+
+const tokensWith = (summary, series = []) => ({ type: "tokens", data: {
+  summary: { total: 1, today: 1, injections: 1, saved_by_budget: 0, avg_per_injection: 100,
+             hook_budget: 350, identity_budget: 500, method: "m", ...summary },
+  series } });
+
+test("hovering a token bar reads the CLI's `label`", async ({ page }) => {
+  // The viewer read `x.etiqueta`; the CLI emits `label`. Every readout ended "· ·".
+  const errors = await openViewer(page, { view: "tokens" });
+  await send(page, tokensWith({}, [{ ts: "2026-08-10 12:00:00", tok: 120, label: "injected" }]));
+  await page.locator("#view-tokens .tbar").first().dispatchEvent("pointermove");
+  await expect(page.locator("#tok-readout")).toContainText("injected");
+  expect(errors).toEqual([]);
+});
+
+test("a server's start time is shown, not 'since ?'", async ({ page }) => {
+  // The viewer read `p.arranque`; the CLI emits `started_at`.
+  const errors = await openViewer(page, { view: "status" });
+  await send(page, { type: "status", data: {
+    mcp: { running: 1, servers: [{ pid: 4242, namespace: "n", db: "d", version: "1",
+                                    stale: false, started_at: Date.now() / 1000 - 3600 }] } } });
+  await expect(page.locator("#view-status .srv .when")).not.toContainText("?");
+  expect(errors).toEqual([]);
+});
+
+test("a budget of 0 says 'no limit' instead of showing 350", async ({ page }) => {
+  // 0 means no limit in the hook; `hook_budget || 350` displayed it as the default.
+  const errors = await openViewer(page, { view: "tokens" });
+  await send(page, tokensWith({ hook_budget: 0 }));
+  const row = page.locator("#view-tokens .budget-row");
+  await expect(row).not.toContainText("350");
+  await expect(row).toContainText(/no limit/i);
+  expect(errors).toEqual([]);
+});
+
+test("the minus button never sends 0, which would turn the limit off", async ({ page }) => {
+  const errors = await openViewer(page, { view: "tokens" });
+  await send(page, tokensWith({ hook_budget: 50 }));
+  await page.locator('#view-tokens button[data-budget="-50"]').click();
+  const sent = await page.evaluate(() => window.__vscodeMessages.filter((m) => m.type === "set-budget"));
+  expect(sent.length).toBe(1);
+  expect(sent[0].value).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
+test("one fact without fields does not take the Facts view down", async ({ page }) => {
+  const errors = await openViewer(page, { view: "facts" });
+  await send(page, { type: "facts", data: { facts: [
+    { id: 1, current: true, context: "default" },
+    { id: 2, current: true, context: "default",
+      fields: { subject: "viewer", predicate: "reads", object: "json" } }] } });
+  await expect(page.locator("#view-facts")).toContainText("viewer");
+  expect(errors).toEqual([]);
+});
