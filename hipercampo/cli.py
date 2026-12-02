@@ -1048,19 +1048,28 @@ def cmd_status(_args) -> int:
 
     # MCP server: running or not (the client starts it when a tool is used).
     try:
-        from .storage.store import Store
         procs = list_servers()
         for p in procs:                        # is it serving OLD code after an upgrade?
             p["version"] = None
             p["stale"] = False
             if p.get("db") and p.get("namespace"):
                 try:
-                    s = Store(p["db"], namespace=p["namespace"])
-                    try:
-                        ver = s.get_meta("server_version")
-                        pid = s.get_meta("server_pid")
-                    finally:
-                        s.close()
+                    # READ-ONLY, and only if it exists: the path comes from
+                    # another process's environment, and Store() would create
+                    # and migrate whatever file it names.
+                    ver = pid = None
+                    if os.path.isfile(p["db"]):
+                        import sqlite3
+                        from pathlib import Path as _P
+                        con = sqlite3.connect(_P(p["db"]).resolve().as_uri() + "?mode=ro",
+                                              uri=True, timeout=2)
+                        try:
+                            meta = dict(con.execute(
+                                "SELECT key, value FROM meta WHERE namespace=? AND key IN "
+                                "('server_version','server_pid')", (p["namespace"],)))
+                        finally:
+                            con.close()
+                        ver, pid = meta.get("server_version"), meta.get("server_pid")
                     if ver and str(pid) == str(p["pid"]):
                         p["version"] = ver
                         p["stale"] = ver != __version__
