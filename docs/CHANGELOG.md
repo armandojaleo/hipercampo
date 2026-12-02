@@ -5,6 +5,24 @@ All notable changes to this project are documented here. Format loosely based on
 
 ## [Unreleased]
 
+## [0.1.0b19] — 2026-12-02
+
+**In short:** a security and correctness release. A random-jump review with
+adversarial subagents found real defects a green suite did not see: 32 fix
+commits; every code fix has a regression test that was seen failing first. The ones that matter most:
+a stored memory could break out of the injected block and pose as instructions,
+a project could write into contexts it only links to, "do not record" was honoured
+by `remember` alone, and the bookmark's `git status` ran a repository's
+`core.fsmonitor`. Plus viewer **v0.9.25**: usable in the side bar and on light themes.
+
+**Upgrading:**
+1. `pip install -U --pre hipercampo`, then restart the MCP servers (the viewer's
+   ↻ button, or `hipercampo restart`): a running server keeps serving old code.
+2. The schema moves to v8 on first open (an index is rebuilt). A copy is made
+   first, next to the database, as `<db>.bak-v7`.
+3. The viewer updates itself from the Marketplace; the `.vsix` is also attached
+   to its GitHub release (`viewer-v0.9.25`).
+
 ### Changed — viewer (extension v0.9.25): usable in the side bar, and on light themes
 Measured with Playwright at 300px, the side bar's usual width, before touching anything:
 - **Seven of the nine tabs could not be seen.** Only List and Map fit; the rest sat

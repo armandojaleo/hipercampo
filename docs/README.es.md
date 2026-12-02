@@ -28,14 +28,12 @@ que imita al hipocampo, con cuatro ideas integradas en un ciclo:
 > red neuronal ni GPU). El codificador base es **léxico**; para sinónimos hay un
 > hook semántico opcional (más abajo). Todo es sustituible sin tocar el resto.
 
-> **Novedades en 0.1.0b18** — un agente con hipercampo ya responde desde la
-> memoria: 8–9/10 con el hook, 0 inventadas, frente a 0/10 antes (ejecuciones
-> reales de `claude -p`, ver [Entre sesiones](#entre-sesiones-de-punta-a-punta-medido)).
-> **Visor nuevo v0.9.22** en el Marketplace de VS Code
-> (`armandojaleo.hipercampo-viewer`; VS Code lo actualiza solo): abre en los
-> recuerdos de este proyecto. El `.vsix` también está en la
-> [release](https://github.com/armandojaleo/hipercampo/releases/tag/v0.1.0b18). Tras actualizar, ejecuta una vez
-> `hipercampo relink --all-namespaces` — detalles en el [CHANGELOG](CHANGELOG.md).
+> **Novedades en 0.1.0b19** — versión de seguridad y corrección: el texto de una
+> memoria ya no puede hacerse pasar por instrucciones, los contextos enlazados no
+> se escriben nunca, "no grabar" cubre todas las escrituras, y el resto de 32
+> commits de arreglo, cada arreglo de código con un test visto en rojo antes. **Visor v0.9.25** en el Marketplace
+> de VS Code: usable en la barra lateral y con temas claros. Tras actualizar,
+> reinicia los servidores MCP (`hipercampo restart`) — detalles en el [CHANGELOG](CHANGELOG.md).
 
 ---
 

@@ -30,14 +30,12 @@ modeled on the hippocampus, with four ideas integrated into a cycle:
 > net, no GPU). The base encoder is **lexical**; for synonyms there's an optional
 > semantic hook (below). Everything is swappable without touching the rest.
 
-> **New in 0.1.0b18** — an agent with hipercampo now answers from memory: 8–9/10
-> with the hook, 0 invented, against 0/10 before (real `claude -p` runs, see
-> [Across sessions](#across-sessions-end-to-end-measured)). **New viewer v0.9.22**
-> on the VS Code Marketplace (`armandojaleo.hipercampo-viewer`; VS Code updates it
-> on its own): it opens on this project's memories. The `.vsix` is also on the
-> [release](https://github.com/armandojaleo/hipercampo/releases/tag/v0.1.0b18). After
-> upgrading, run `hipercampo relink --all-namespaces` once — details in the
-> [CHANGELOG](docs/CHANGELOG.md).
+> **New in 0.1.0b19** — a security and correctness release: memory text can no
+> longer pose as instructions, linked contexts are never written to, "do not
+> record" covers every write, and the rest of 32 fix commits, every code fix with a test seen failing
+> first. **Viewer v0.9.25** on the VS Code Marketplace: usable in the side bar and
+> on light themes. After upgrading, restart the MCP servers (`hipercampo restart`)
+> — details in the [CHANGELOG](docs/CHANGELOG.md).
 
 ---
 
