@@ -57,4 +57,4 @@ def test_text_output_runs_on_a_windows_console():
 
 
 if __name__ == "__main__":
-    run_tests(globals())
+    raise SystemExit(run_tests(globals()))

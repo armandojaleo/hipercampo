@@ -19,6 +19,7 @@ import argparse
 import glob
 import json
 import os
+import re
 import sys
 
 try:
@@ -61,6 +62,96 @@ def context_per_call(path: str) -> list[int]:
     return out
 
 
+SHELL_READ = re.compile(
+    r"\b(?:cat|head|tail|less|sed\s+-n\s+\S+|Get-Content)\s+"
+    r"(?:-\S+\s+)*([\w./\\:~-]+\.\w{1,6})\b")
+READ_TOOLS, SHELL_TOOLS = {"Read"}, {"Bash", "PowerShell"}
+EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
+
+
+def _name(path: str) -> str:
+    """A file by its name: Read gives absolute Windows paths, a shell command
+    gives relative or /e/... ones. The name is the common ground; two files
+    sharing one (two README.md) are counted as one. A proxy, not identity."""
+    return path.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1].lower()
+
+
+def _files(block: dict, tools: set) -> list[str]:
+    name, inp = block.get("name"), block.get("input") or {}
+    if name not in tools:
+        return []
+    if name in SHELL_TOOLS:
+        return [_name(m) for m in SHELL_READ.findall(inp.get("command", ""))]
+    return [_name(inp.get("file_path") or inp.get("notebook_path") or "")]
+
+
+def compaction_report(rows: list[dict], window: int = 20) -> list[dict]:
+    """Each compaction in a transcript: where it happened, how far the context
+    dropped, and how many files the next `window` calls read AGAIN that had
+    been read before it.
+
+    A re-read is the visible cost of what the summary lost: the model goes back
+    for something it once had. It is a proxy, both ways: a file re-read on
+    purpose counts, a fact lost and never looked for again does not. A file
+    edited after the compaction and then read is checking, not recovering, and
+    is left out. It says nothing about whether the work went as well.
+    """
+    seen_ids, read_before = set(), set()
+    calls = 0               # API calls so far (one message id = one call)
+    last_ctx = 0
+    out, open_ = [], None   # open_: the compaction whose window is running
+    for row in rows:
+        if row.get("isCompactSummary"):
+            open_ = {"at_call": calls, "before": last_ctx, "after": None,
+                     "reads_after": 0, "rereads": 0, "reread_files": [],
+                     "_left": window, "_edited": set(), "_known": set(read_before)}
+            out.append(open_)
+            continue
+        if row.get("type") != "assistant":
+            continue
+        msg = row.get("message") or {}
+        usage = msg.get("usage")
+        if usage and msg.get("id") not in seen_ids:
+            seen_ids.add(msg.get("id"))
+            calls += 1
+            last_ctx = (usage.get("input_tokens", 0)
+                        + usage.get("cache_read_input_tokens", 0)
+                        + usage.get("cache_creation_input_tokens", 0))
+            if open_ is not None:
+                if open_["_left"] == 0:     # a call past the window: close it.
+                    open_ = None            # (closed here, not at the end of a
+                else:                       # row: one call spans several rows)
+                    if open_["after"] is None:
+                        open_["after"] = last_ctx
+                    open_["_left"] -= 1
+        live = open_ is not None
+        for block in msg.get("content") or []:
+            if not isinstance(block, dict) or block.get("type") != "tool_use":
+                continue
+            if live:
+                open_["_edited"].update(_files(block, EDIT_TOOLS))
+            for f in _files(block, READ_TOOLS | SHELL_TOOLS):
+                if live:
+                    open_["reads_after"] += 1
+                    if f in open_["_known"] and f not in open_["_edited"]:
+                        open_["rereads"] += 1
+                        open_["reread_files"].append(f)
+                read_before.add(f)
+    for c in out:
+        for k in ("_left", "_edited", "_known"):
+            c.pop(k, None)
+    return out
+
+
+def _rows(path: str):
+    with open(path, encoding="utf-8") as f:
+        for raw in f:
+            try:
+                yield json.loads(raw)
+            except ValueError:
+                continue
+
+
 def replay_with_cuts(ctx: list[int], threshold: int, bookmark: int) -> dict:
     """Replay a REAL per-call context series as if the session had been cut
     whenever a call reached `threshold`, and resumed from a bookmark.
@@ -94,6 +185,10 @@ def main(argv=None) -> int:
                          "(e.g. --cut 80000 100000 120000)")
     ap.add_argument("--bookmark", type=int, default=250,
                     help="bookmark size injected on resume (CHECKPOINT_BUDGET)")
+    ap.add_argument("--compactions", action="store_true",
+                    help="report each compaction: context drop and re-reads after it")
+    ap.add_argument("--window", type=int, default=20,
+                    help="calls after a compaction to look for re-reads in")
     args = ap.parse_args(argv)
 
     files = sorted(glob.glob(os.path.join(args.dir, "*.jsonl")), key=os.path.getmtime)
@@ -121,7 +216,26 @@ def main(argv=None) -> int:
                   f"saving {1 - total / real:5.1%}  ({sum(r['cuts'] for r in runs)} cuts)")
         print("  UPPER BOUND: the resumed session's re-reading of files is not in the\n"
               "  replay, nor whether the work goes as well. Tokens read, not money.")
+    if args.compactions:
+        _print_compactions(files[-args.last:], args.window)
     return 0
+
+
+def _print_compactions(files: list[str], window: int) -> None:
+    print(f"\ncompactions (re-reads in the {window} calls after each):")
+    found = 0
+    for path in files:
+        for c in compaction_report(list(_rows(path)), window):
+            found += 1
+            names = ", ".join(sorted(set(c["reread_files"]))) or "-"
+            after = c["after"] if c["after"] is not None else 0
+            print(f"  {os.path.basename(path)[:8]} call {c['at_call']:4d}: "
+                  f"{c['before']:>8,} -> {after:>7,}  "
+                  f"re-read {c['rereads']}/{c['reads_after']}  ({names})")
+    if not found:
+        print("  none")
+    print("  A re-read is a PROXY for what the summary lost: a deliberate re-check\n"
+          "  counts, a lost fact never looked for again does not. N is small.")
 
 
 if __name__ == "__main__":

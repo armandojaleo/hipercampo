@@ -204,4 +204,4 @@ def test_rejection_is_counted_among_the_runs_that_were_exposed():
 
 
 if __name__ == "__main__":
-    run_tests(globals())
+    raise SystemExit(run_tests(globals()))

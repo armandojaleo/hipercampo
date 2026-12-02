@@ -127,4 +127,4 @@ def test_new_writes_link_above_the_measured_threshold():
 
 
 if __name__ == "__main__":
-    run_tests(globals())
+    raise SystemExit(run_tests(globals()))

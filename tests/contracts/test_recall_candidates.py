@@ -80,4 +80,4 @@ def test_the_mcp_tool_opts_in():
 
 
 if __name__ == "__main__":
-    run_tests(globals())
+    raise SystemExit(run_tests(globals()))

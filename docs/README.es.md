@@ -316,6 +316,13 @@ Es una **cota superior**, y N=4 sesiones de un solo usuario: se reproduce el
 crecimiento real entre llamadas, pero no que la sesión retomada vuelva a leer los
 ficheros que necesita, y si el trabajo retomado sale igual de bien aún no está medido.
 
+La compactación del propio Claude Code es el otro corte. `--compactions` informa de
+cada una: cuánto cayó el contexto y cuántos ficheros volvieron a leer las 20 llamadas
+siguientes que ya se habían leído antes (un fichero editado entre medias es una
+comprobación, no una pérdida, y no cuenta). La única compactación de estos registros
+hasta hoy: 501k → 61k, y **las 5 lecturas de después fueron relecturas**. N=1, y una
+relectura es un indicio de lo que el resumen perdió, no una medida.
+
 Eso solo compensa si no se pierde nada, así que hipercampo participa
 en toda la vida de una sesión, no solo en cada turno:
 

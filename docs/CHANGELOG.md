@@ -5,6 +5,21 @@ All notable changes to this project are documented here. Format loosely based on
 
 ## [Unreleased]
 
+### Fixed — six test files could fail and still pass CI
+- CI runs every test file with a `__main__` block as a script and trusts the exit
+  code. Six of them called `run_tests(globals())` and dropped its verdict: they
+  printed FAIL and exited 0. None was failing; any failure would have shipped green.
+  Found by breaking `session_cost.py` on purpose and watching the suite stay
+  "green". New `tests/contracts/test_runner_exit.py` runs every such file with
+  `HC_TEST_FORCE_FAIL=1` and requires a non-zero exit; seen red on the six first.
+
+### Measured — what a compaction loses
+- `scripts/session_cost.py --compactions [--window N]`: per compaction, the context
+  before and after and the files re-read in the next N calls that were read before
+  it (edited ones excluded). The only compaction so far in this project's
+  transcripts: 501k → 61k, 5 of 5 reads after it were re-reads. N=1; a re-read is a
+  proxy. Every rule in the report was checked by breaking it (5 mutations, 5 red).
+
 ### Measured — does the agent reject wrong memories, or never see them?
 - `scripts/agent_demo.py` now reads `claude -p`'s event stream and records, per
   run, whether a hipercampo tool (or the hook, replayed on a copy of the database)

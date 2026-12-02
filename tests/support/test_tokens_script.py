@@ -70,4 +70,4 @@ def test_measures_a_seeded_db_not_the_users():
 
 
 if __name__ == "__main__":
-    run_tests(globals())
+    raise SystemExit(run_tests(globals()))

@@ -362,7 +362,16 @@ at a context size and resumed from the 250-token bookmark
 
 An **upper bound**, and N=4 sessions of one user: the real growth between calls is
 replayed, but the resumed session re-reading files it needs is not, and whether the
-resumed work goes as well is not measured yet. That is only worth it if nothing is lost, so hipercampo takes part in the
+resumed work goes as well is not measured yet.
+
+Claude Code's own compaction is the other cut. `--compactions` reports each one: how
+far the context dropped and how many files the next 20 calls read **again** that had
+been read before it (a file edited in between is a check, not a loss, and is left
+out). The one compaction in these transcripts so far: 501k → 61k, and **all 5 reads
+after it were re-reads**. N=1, and a re-read is a proxy for what the summary lost,
+not a measure of it.
+
+That is only worth it if nothing is lost, so hipercampo takes part in the
 whole life of a session, not just in each turn:
 
 ```

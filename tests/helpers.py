@@ -74,7 +74,18 @@ def clean() -> None:
 
 
 def run_tests(globs) -> int:
-    """Run this module's test_* functions and print a compact summary."""
+    """Run this module's test_* functions and print a compact summary.
+
+    The return value IS the verdict: a file must hand it to the process exit
+    (`raise SystemExit(run_tests(...))`). Six files dropped it, so as scripts
+    they printed FAIL and exited 0, and CI ran them as scripts.
+    HC_TEST_FORCE_FAIL=1 makes this report a failure without running anything:
+    tests/contracts/test_runner_exit.py uses it to check that every file
+    really exits non-zero when its tests fail.
+    """
+    if os.environ.get("HC_TEST_FORCE_FAIL") == "1":
+        print("FAIL forced by HC_TEST_FORCE_FAIL")
+        return 1
     fails = 0
     for name, fn in sorted(globs.items()):
         if name.startswith("test_") and callable(fn):
