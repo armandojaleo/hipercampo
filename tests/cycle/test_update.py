@@ -83,6 +83,47 @@ def test_sleep_does_not_resurrect_a_replaced_fact():
     assert not any("kestrel01" in t for t in live), live
 
 
+def _live(hc) -> list:
+    return [r["text"] for r in hc.store.all(only_active=True) if not r["superseded"]]
+
+
+def _grouped(hc):
+    hc.remember("The staging database lives on host kestrel01 in rack 4")
+    hc.remember("The staging database backups run on host kestrel01 every night")
+    hc.remember("Deploys to production happen on Thursdays after the standup")
+    hc.consolidate()
+    groups = [r for r in hc.store.all(only_active=True) if r["kind"] == "semantic"]
+    assert groups, "the setup must produce a group, or this test proves nothing"
+    return groups[0]
+
+
+def test_updating_a_grouped_fact_keeps_the_rest_of_the_group():
+    """Updating by the id recall showed (the group) superseded the WHOLE group:
+    the unrelated backups fact vanished from recall."""
+    hc = fresh()
+    group = _grouped(hc)
+    u = hc.update("", "The staging database now lives on host osprey02 in rack 9",
+                  memory_id=group["id"])
+    assert u.get("updated"), u
+    live = " | ".join(_live(hc))
+    assert "backups run on host kestrel01 every night" in live, live
+    assert "lives on host kestrel01" not in live, live
+    assert "osprey02" in live, live
+
+
+def test_updating_an_archived_fact_does_not_leave_the_group_asserting_it():
+    """The match fell on the archived episode: update reported success while
+    the live group kept saying the old host."""
+    hc = fresh()
+    _grouped(hc)
+    u = hc.update("staging database lives on host kestrel01",
+                  "The staging database now lives on host osprey02 in rack 9")
+    assert u.get("updated"), u
+    live = " | ".join(_live(hc))
+    assert "lives on host kestrel01" not in live, live
+    assert "backups run on host kestrel01 every night" in live, live
+
+
 if __name__ == "__main__":
     fails = 0
     for name, fn in sorted(globals().items()):

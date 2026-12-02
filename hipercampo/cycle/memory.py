@@ -520,6 +520,11 @@ class Hipercampo:
 
         new_hv = encode_text(new_text)
         reliable = best is not None and best_sim >= UPDATE_MIN_SIMILARITY
+        supersede: list[int] = []
+        revive: list[int] = []
+        if reliable:
+            assert best is not None
+            best, supersede, revive = self._update_plan(best, target or new_text)
 
         with self.store.transaction():                    # all or nothing
             new_id = self.store.add(new_text, new_hv, 1.0, importance, confidence)
@@ -532,7 +537,9 @@ class Hipercampo:
                                     type="lexical")
             if reliable:
                 assert best is not None                   # 'reliable' already guarantees this
-                self.store.mark_superseded([best["id"]])
+                self.store.mark_superseded(supersede)
+                if revive:
+                    self.store.unconsolidate(revive)
                 self.store.link(new_id, best["id"], weight=1.0,
                                 type="update")      # history chain
             self.store.record_surprise(self.surprise.tokens(new_text))
@@ -546,6 +553,44 @@ class Hipercampo:
                 "new_id": new_id, "best_similarity": round(best_sim, 3),
                 "hint": "Stored as a new memory. If you meant to replace a "
                         "specific one, call again with memory_id."}
+
+    def _update_plan(self, best, probe: str):
+        """Which rows an update supersedes and which it brings back to life.
+
+        Sleep folds similar episodes into one `[grouped xN]` memory and
+        archives them. Replacing ONE fact then went wrong either way: matching
+        the group superseded every fact in it, and matching the archived
+        episode left the live group asserting the old value. A structural
+        group is dissolved instead: the group becomes history, its members
+        live again, and only the member that matches is superseded; the next
+        sleep regroups what is left. A `[summary]` group cannot be taken apart
+        (an LLM wrote it), so it is superseded whole, as before.
+
+        Returns (the row actually replaced, ids to supersede, ids to revive).
+        """
+        def lines(row) -> set:
+            t = row["text"]
+            return set(t.split("\n- ")[1:]) if t.startswith("[grouped x") else set()
+
+        own = self.store.all(only_active=False, own_only=True)
+        archived = [r for r in own if r["consolidated"] and not r["superseded"]
+                    and r["kind"] == "episodic"]
+        if best["kind"] == "semantic" and lines(best):
+            members = [r for r in archived if r["text"] in lines(best)]
+            if not members:
+                return best, [best["id"]], []
+            sims = similarity_batch(encode_text(probe), self.store.matrix(members))
+            target = members[int(np.argmax(sims))]
+            return (target, [best["id"], target["id"]],
+                    [m["id"] for m in members if m["id"] != target["id"]])
+        if best["consolidated"]:
+            groups = [g for g in own if g["kind"] == "semantic" and not g["superseded"]
+                      and not g["consolidated"] and best["text"] in lines(g)]
+            texts = set().union(*(lines(g) for g in groups)) if groups else set()
+            others = [r["id"] for r in archived
+                      if r["text"] in texts and r["id"] != best["id"]]
+            return best, [best["id"]] + [g["id"] for g in groups], others
+        return best, [best["id"]], []
 
     # 2 -----------------------------------------------------------------
     @resilient

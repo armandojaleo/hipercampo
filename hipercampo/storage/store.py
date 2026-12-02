@@ -423,6 +423,14 @@ class Store:
         )
         self._commit()
 
+    def unconsolidate(self, ids: list[int]):
+        """Back to live episodes: their group was dissolved (see Memory.update)."""
+        self.db.executemany(
+            "UPDATE memories SET consolidated = 0 WHERE id = ? AND namespace = ?",
+            [(i, self.namespace) for i in ids],
+        )
+        self._commit()
+
     def delete(self, ids: list[int], secure: bool = False):
         """Deletes rows (and their links) from the namespace. With
         `secure=True` turns on `PRAGMA secure_delete`, which makes SQLite
