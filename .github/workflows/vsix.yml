@@ -1,22 +1,29 @@
-name: Package viewer (.vsix on the GitHub release)
+name: Viewer release (.vsix on GitHub, then Marketplace)
 
-# On a viewer-vX.Y.Z tag: test the editor/ extension, package it and attach the
-# .vsix to that tag's GitHub release. It does NOT publish to the Marketplace: the
-# owner uploads the .vsix there by hand (editor/PUBLISHING.md, "Simplest path").
-# It used to publish with a VSCE_PAT secret the repository never had, so every
-# viewer tag ended in a red run (first seen with viewer-v0.9.22).
+# On a viewer-vX.Y.Z tag: test the editor/ extension, package it, attach the .vsix
+# to that tag's GitHub release, and publish that same .vsix to the Marketplace.
+#
+# Publishing uses Marketplace Trusted Publishing (vsce publish --oidc): GitHub
+# proves to the Marketplace that the request comes from this repository, this
+# workflow file and the `marketplace` environment, and gets a credential that
+# expires in 15 minutes. No token is stored anywhere. The trust policy lives on
+# the publisher page (marketplace.visualstudio.com/manage -> Trusted Publishing)
+# and names vsix.yml: renaming this file breaks publishing until it is updated.
+# The `marketplace` environment requires the owner's approval, so nothing
+# reaches the Marketplace without a click.
 on:
   push:
     tags: ["viewer-v*"]
 
-# Attaching an asset to a release needs write access to the repository contents;
-# nothing else.
-permissions:
-  contents: write
+# Each job asks for exactly what it needs.
+permissions: {}
 
 jobs:
   package:
     runs-on: ubuntu-latest
+    # Attaching an asset to a release needs write access to the contents.
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: editor
@@ -57,4 +64,32 @@ jobs:
               --notes "VS Code viewer ${GITHUB_REF_NAME#viewer-v}. Install from the Marketplace (armandojaleo.hipercampo-viewer) or with: code --install-extension $VSIX"
           fi
           gh release upload "$GITHUB_REF_NAME" "$VSIX" --clobber
-          echo "::notice::$VSIX attached to release $GITHUB_REF_NAME; upload it to the Marketplace by hand"
+          echo "::notice::$VSIX attached to release $GITHUB_REF_NAME"
+
+  publish:
+    # Publishes the very .vsix that was tested and attached above, not a rebuild.
+    needs: package
+    runs-on: ubuntu-latest
+    environment: marketplace
+    permissions:
+      contents: read   # download the release asset
+      id-token: write  # the OIDC token the Marketplace exchanges; no secret
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"  # vsce 4 needs node >= 22
+
+      - name: Fetch the attached .vsix
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VSIX="hipercampo-viewer-${GITHUB_REF_NAME#viewer-v}.vsix"
+          gh release download "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" -p "$VSIX"
+          test -s "$VSIX" || { echo "::error::$VSIX is missing or empty"; exit 1; }
+
+      - name: Publish to the Marketplace (trusted publishing, no token)
+        # --skip-duplicate: re-running after a partial failure must not go red
+        # because this version is already live.
+        run: >-
+          npx --yes @vscode/vsce@4.1.1 publish --oidc --skip-duplicate
+          --packagePath "hipercampo-viewer-${GITHUB_REF_NAME#viewer-v}.vsix"

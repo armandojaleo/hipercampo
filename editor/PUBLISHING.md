@@ -2,11 +2,11 @@
 
 Publishing the extension is separate from pushing the repository. A generated `.vsix`
 can always be installed manually; Marketplace publication additionally needs a publisher
-account and token. [Leer en español](PUBLISHING.es.md).
+account (a token is no longer needed: see below). [Leer en español](PUBLISHING.es.md).
 
 ## Simplest path: upload the .vsix by hand (no token)
 
-For a beta this is the least friction — no PAT, no CI secret:
+Still works, and is the fallback if the automated publish fails:
 
 1. Open <https://marketplace.visualstudio.com/manage> with a Microsoft account and create
    the **`armandojaleo`** publisher, matching `publisher` in `package.json`.
@@ -16,35 +16,37 @@ For a beta this is the least friction — no PAT, no CI secret:
 
 Because `package.json` sets `"preview": true`, the listing shows a **Preview** badge.
 
-## Token setup (only needed for CLI/CI publishing)
-
-1. Create the `armandojaleo` publisher as above.
-2. At <https://dev.azure.com>, create a Personal Access Token with:
-   - Organization: **your `armandojaleo` organization** (scope it to the org — do **not**
-     use "All accessible organizations": those global PATs are being retired and stop
-     working on 2026-12-01).
-   - Scope: **Show all scopes → Marketplace → Manage**.
-3. Add the token to the GitHub repository as the **`VSCE_PAT`** Actions secret.
-
-Never commit or paste the token into source files, issues or logs. For long-term CI, the
-future-proof route is short-lived Microsoft Entra auth (e.g. `azure/login` via OIDC in
-Actions) rather than a static PAT.
-
-## Automated release
+## Automated release (trusted publishing, no token)
 
 The `.github/workflows/vsix.yml` workflow runs on tags shaped as `viewer-vX.Y.Z`.
 The tag must exactly match `editor/package.json`:
 
 ```bash
-git tag -a viewer-v0.9.23 -m "hipercampo viewer 0.9.23"
-git push origin viewer-v0.9.23
+git tag -a viewer-v0.9.24 -m "hipercampo viewer 0.9.24"
+git push origin viewer-v0.9.24
 ```
 
-It installs locked dependencies, compiles TypeScript, runs the localization/icon
-contract and Playwright webview tests in Chromium, checks the tag version, packages
-the `.vsix` and **attaches it to that tag's GitHub release** (creating the release if
-there is none). It does **not** publish to the Marketplace: download the `.vsix` from
-the release and upload it by hand ("Simplest path" above). It needs no secret.
+Job `package` installs locked dependencies, compiles TypeScript, runs the
+localization/icon contract and Playwright webview tests in Chromium, checks the tag
+version, packages the `.vsix` and **attaches it to that tag's GitHub release**.
+
+Job `publish` then waits for **your approval** (the `marketplace` environment has you as
+required reviewer) and publishes that same `.vsix` with `vsce publish --oidc`:
+Marketplace **Trusted Publishing**. GitHub proves to the Marketplace that the request
+comes from this repository, `vsix.yml` and the `marketplace` environment, and receives a
+credential that expires in 15 minutes. **No token is stored** in GitHub or anywhere else;
+there is no `VSCE_PAT`.
+
+One-time setup (already done for `armandojaleo/hipercampo`):
+
+1. Marketplace → <https://marketplace.visualstudio.com/manage> → publisher
+   `armandojaleo` → **Trusted Publishing → Create**: owner `armandojaleo`, repository
+   `hipercampo`, workflow `vsix.yml`, environment `marketplace`.
+2. GitHub → *Settings → Environments → `marketplace`*: **Required reviewers** = the owner.
+
+If the policy does not match (for example, `vsix.yml` was renamed), `vsce` fails and
+publishes nothing; it never falls back to a token. Global PATs ("All accessible
+organizations") were retired on 2026-12-01, so the old `VSCE_PAT` route is gone anyway.
 
 ## Build and inspect locally
 
