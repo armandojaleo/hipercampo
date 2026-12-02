@@ -5,6 +5,35 @@ All notable changes to this project are documented here. Format loosely based on
 
 ## [Unreleased]
 
+### Security — import trusted the file it was importing
+- One valid JSON line whose `hv` was the wrong size took `recall` down for the whole
+  context: every query stacks all vectors into one N × 1250 matrix and the reshape
+  raised. The format promises one bad line costs one record.
+- The `uid` was taken from the file, not recomputed. A record whose text was "any
+  note" merged over whichever local memory owned that uid: superseded, dormant,
+  importance 0, and the report showed the incoming text, so a dry run could not tell
+  which memory was about to fall. A shared export in git was enough.
+- A `link` record could join this context to another project's memory, because
+  endpoints resolved against every context. Import must never write across contexts.
+- Now each memory/fact uid is recomputed and must match, carried vectors must be
+  exactly one hypervector, and link endpoints must live in the link's own context.
+  Refused records are counted in the report's new `invalid`. Three tests, each seen
+  red first.
+
+### Fixed — `install` and `hook-install` could wipe the user's config
+- A `settings.json`, `.mcp.json` or `~/.claude.json` that failed to parse was read as
+  `{}` and the merge was written back over it: permissions, model, other MCP servers,
+  all of Claude Code's state in the `--shared` case, gone and reported as success.
+  The common trigger is a UTF-8 BOM, which PowerShell 5.1 and Windows editors write.
+  Now a BOM is read, an unparseable file is refused and left untouched, and the write
+  is atomic. Four tests, seen red first.
+
+### Fixed — the session bookmark ignored pause and kept secrets
+- With the memory paused ("do not record"), PreCompact/SessionEnd still saved the
+  session's prompts and replayed them into the next session. Pause now covers it.
+- The bookmark stored every prompt verbatim in plain text next to the .db; `remember`
+  masks secrets and this did not. It now goes through the same `redact_secrets`.
+
 ### Fixed — six test files could fail and still pass CI
 - CI runs every test file with a `__main__` block as a script and trusts the exit
   code. Six of them called `run_tests(globals())` and dropped its verdict: they

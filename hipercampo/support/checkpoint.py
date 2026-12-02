@@ -24,6 +24,7 @@ import subprocess
 import time
 
 from . import budget, config
+from .safety import redact_secrets
 
 # A prompt shorter than this ("si", "ok", "dale") says nothing on its own.
 _MIN_PROMPT_CHARS = 15
@@ -131,9 +132,13 @@ def extract(transcript_path: str, cwd: str | None = None) -> dict | None:
 
     if not prompts and not files and not commits:
         return None
-    return {"title": title, "prompts": prompts, "files": files,
-            "commits": commits, "uncommitted": _uncommitted(cwd),
-            "last_said": last_said, "at": time.time()}
+    # The bookmark is plain text next to the .db and is replayed into the next
+    # session, so secrets are masked exactly as `remember` masks them.
+    clean = redact_secrets
+    return {"title": clean(title), "prompts": [clean(p) for p in prompts],
+            "files": files, "commits": [clean(c) for c in commits],
+            "uncommitted": _uncommitted(cwd),
+            "last_said": clean(last_said), "at": time.time()}
 
 
 def _uncommitted(cwd: str | None) -> list[str]:

@@ -127,3 +127,22 @@ def test_uncommitted_work_is_in_the_bookmark(tmp_path):
     cp = checkpoint.extract(t, str(tmp_path))
     assert "notes.md" in cp["uncommitted"], cp
     assert "uncommitted (the diff holds the why): " in "\n".join(checkpoint.render(cp))
+
+
+def test_a_secret_said_in_the_session_does_not_reach_the_bookmark(tmp_path):
+    """`remember` masks secrets because the store is plain text. The bookmark
+    is plain text too, kept next to the .db and re-injected into the NEXT
+    session, but it stored every prompt verbatim: a token pasted to debug an
+    API call survived the session that needed it."""
+    token = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2"
+    t = _write(tmp_path / "t.jsonl", [
+        {"type": "user", "message": {"content":
+            f"prueba la API con este token {token} a ver si responde"}},
+        {"type": "assistant", "message": {"content": [
+            {"type": "text", "text": f"Responde 200 con password: hunter2hunter y {token}."}]}},
+    ])
+    cp = checkpoint.extract(t)
+    dumped = json.dumps(cp)
+    assert token not in dumped, dumped
+    assert "hunter2hunter" not in dumped, dumped
+    assert "prueba la API" in cp["prompts"][0], cp

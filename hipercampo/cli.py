@@ -145,6 +145,9 @@ def cmd_hook(_args) -> int:
     event = payload.get("hook_event_name")
     if event in ("PreCompact", "SessionEnd"):
         from .support import checkpoint
+        if _config.paused(project):    # 'do not record' covers the bookmark too
+            print("{}")
+            return 0
         try:
             cp = checkpoint.extract(str(payload.get("transcript_path") or ""), project)
             if cp:

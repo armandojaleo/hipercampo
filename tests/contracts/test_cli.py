@@ -262,6 +262,26 @@ def test_an_empty_session_does_not_erase_the_previous_checkpoint(tmp_path):
     _limpiar_db()
 
 
+def test_a_paused_project_leaves_no_checkpoint(tmp_path):
+    """Pause is 'do not record'. Every other write honours it; the bookmark,
+    written by the hook on PreCompact/SessionEnd, did not, so a session held
+    under pause still had its prompts saved and replayed into the next one."""
+    _limpiar_db()
+    transcript = tmp_path / "s.jsonl"
+    _fake_transcript(transcript, ["esto se dijo con la memoria en pausa"], [])
+    os.environ["HIPERCAMPO_PAUSED"] = "1"
+    try:
+        _hook_payload({"hook_event_name": "SessionEnd", "cwd": str(tmp_path),
+                       "session_id": "a", "transcript_path": str(transcript)})
+    finally:
+        del os.environ["HIPERCAMPO_PAUSED"]
+    r = _hook_payload({"hook_event_name": "SessionStart", "source": "startup",
+                       "cwd": str(tmp_path), "session_id": "b"})
+    ctx = r.get("hookSpecificOutput", {}).get("additionalContext", "")
+    assert "en pausa" not in ctx, ctx
+    _limpiar_db()
+
+
 # --- commands ---------------------------------------------------------------
 
 def test_remember_and_recall_through_cli():
