@@ -146,3 +146,19 @@ def test_a_secret_said_in_the_session_does_not_reach_the_bookmark(tmp_path):
     assert token not in dumped, dumped
     assert "hunter2hunter" not in dumped, dumped
     assert "prueba la API" in cp["prompts"][0], cp
+
+
+def test_git_status_does_not_run_the_repo_s_fsmonitor(tmp_path):
+    """`git status` runs whatever core.fsmonitor names in .git/config: a cloned
+    repo could execute code on every PreCompact/SessionEnd just by being open."""
+    import shutil
+    import subprocess
+    if not shutil.which("git"):
+        return
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "config", "core.fsmonitor",
+                    "touch PWNED; false"], check=True)
+    (tmp_path / "f").write_text("a", encoding="utf-8")
+    changed = checkpoint._uncommitted(str(tmp_path))
+    assert not (tmp_path / "PWNED").exists(), "core.fsmonitor ran"
+    assert "f" in changed, changed

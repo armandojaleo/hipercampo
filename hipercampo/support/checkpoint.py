@@ -151,7 +151,11 @@ def _uncommitted(cwd: str | None) -> list[str]:
     if not cwd:
         return []
     try:
-        out = subprocess.run(["git", "status", "--porcelain"], cwd=cwd,
+        # core.fsmonitor (and its hook path) in the repo's own .git/config is a
+        # command git runs on status: a cloned repo could execute code at every
+        # session end. Turned off here; --no-optional-locks: a read, not a write.
+        out = subprocess.run(["git", "-c", "core.fsmonitor=false",
+                              "--no-optional-locks", "status", "--porcelain"], cwd=cwd,
                              capture_output=True, text=True, timeout=3)
     except (OSError, subprocess.SubprocessError):
         return []
