@@ -35,6 +35,13 @@ All notable changes to this project are documented here. Format loosely based on
   occurrence. Byte-identical lines are common: 78 consecutive pairs in 5000 lines of
   a real log, mostly `dream` results, which are exactly the lines the footer turns
   into a clickable "found an idea". It now matches the last occurrence.
+- `host.test.js` now also covers the wide panel (opened once, brought forward and
+  reloaded, reopened after closing), choosing a database (and that every later CLI
+  call runs against it), the settings handed to the CLI's environment, and the
+  webview's CSP (no placeholder left, the script's nonce equal to the policy's).
+  No bugs there; each case was checked by breaking the code it guards.
+- The viewer's CI job runs on **Windows** as well as Linux. Both bugs found in the
+  extension host on 2026-12-01 that depended on the platform were Windows-only.
 - New `editor/tests/watch.test.js` (8 cases, real `fs.watch` on a temp folder): the
   mute window that stops the viewer's own reads from reloading it in a loop, one
   reload per burst of WAL events, the `.log` next to the database refreshing while

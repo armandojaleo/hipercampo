@@ -26,8 +26,10 @@ const shown = { info: [], error: [], warning: [] };
 const posted = [];
 let respond = () => "{}";
 
-cp.execFile = function execFile(exe, args, _opts, cb) {
+const envs = [];     // the env each call ran with, index-aligned with `calls`
+cp.execFile = function execFile(exe, args, opts, cb) {
   calls.push(args);
+  envs.push(opts && opts.env);
   let out;
   try { out = respond(args); } catch (e) { process.nextTick(() => cb(e, "", e.message)); return; }
   process.nextTick(() => cb(null, out ?? "{}", ""));
@@ -38,7 +40,24 @@ const ui = {
   quickPick: async () => undefined,
   inputBox: async () => undefined,
   warning: async () => undefined,
+  openDialog: async () => undefined,
 };
+
+// Every editor panel created, with the handlers VS Code would call on it.
+const panels = [];
+function makePanel() {
+  const p = { reveals: 0, handlers: {}, posted: [] };
+  p.webview = {
+    options: {}, html: "", asWebviewUri: (u) => u, cspSource: "",
+    onDidReceiveMessage(fn) { p.handlers.message = fn; return { dispose() {} }; },
+    postMessage: async (m) => { p.posted.push(m); return true; },
+  };
+  p.onDidDispose = (fn) => { p.handlers.dispose = fn; };
+  p.onDidChangeViewState = (fn) => { p.handlers.viewState = fn; };
+  p.reveal = () => { p.reveals++; };
+  panels.push(p);
+  return p;
+}
 
 const state = { workspaceFolders: undefined };
 const registered = { providers: {}, commands: {} };
@@ -55,16 +74,12 @@ const vscodeMock = {
   window: {
     registerWebviewViewProvider: (id, p) => { registered.providers[id] = p; return { dispose() {} }; },
     createStatusBarItem: () => ({ show() {}, hide() {}, dispose() {} }),
-    createWebviewPanel: () => ({
-      webview: { onDidReceiveMessage() {}, postMessage: async () => true, options: {}, html: "",
-                 asWebviewUri: (u) => u, cspSource: "" },
-      onDidDispose() {}, onDidChangeViewState() {}, reveal() {},
-    }),
+    createWebviewPanel: () => makePanel(),
     showErrorMessage: async (m) => { shown.error.push(m); },
     showInformationMessage: async (m) => { shown.info.push(m); },
     showWarningMessage: async (m, _o, ...items) => { shown.warning.push(m); return ui.warning(m, items); },
     showInputBox: async (o) => ui.inputBox(o),
-    showOpenDialog: async () => undefined,
+    showOpenDialog: async (o) => ui.openDialog(o),
     showQuickPick: async (items, o) => ui.quickPick(items, o),
     showTextDocument: async () => undefined,
   },
@@ -113,7 +128,8 @@ function openView() {
 
 /** Clear recorded calls and messages between cases. */
 function reset() {
-  calls.length = 0; posted.length = 0;
+  calls.length = 0; envs.length = 0; posted.length = 0;
+  ui.openDialog = async () => undefined;
   shown.info.length = 0; shown.error.length = 0; shown.warning.length = 0;
   ui.quickPick = async () => undefined;
   ui.inputBox = async () => undefined;
@@ -123,7 +139,7 @@ function reset() {
 }
 
 const harness = {
-  HOME, calls, shown, posted, settings, ui, state, registered, ext, i18n,
+  HOME, calls, envs, panels, shown, posted, settings, ui, state, registered, ext, i18n,
   openView, reset,
   setRespond(fn) { respond = fn; },
   /** Every recorded CLI call whose first argument is `cmd`. */

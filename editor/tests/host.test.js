@@ -296,6 +296,116 @@ test("with no hipercampo server configured anywhere, the viewer's own setting is
     assert.deepEqual(h.readHomeJson(".claude.json"), { mcpServers: { other: { command: "node" } } });
   });
 
+// --- the wide panel ---------------------------------------------------------------
+
+const closePanels = () => { for (const p of h.panels) p.handlers.dispose?.(); h.panels.length = 0; };
+
+test("the panel opens once; asking again brings the same one forward and reloads it",
+  async () => {
+    try {
+      await h.registered.commands["hipercampo.showMemories"]();
+      await h.registered.commands["hipercampo.showMemories"]();
+      await h.settle();
+      assert.equal(h.panels.length, 1, "no second panel");
+      assert.equal(h.panels[0].reveals, 1);
+      assert.equal(h.callsTo("graph").length, 1, "brought forward means fresh data");
+    } finally { closePanels(); }
+  });
+
+test("a closed panel is opened anew, and refresh with no panel is harmless", async () => {
+  await h.registered.commands["hipercampo.showMemories"]();
+  closePanels();
+  await h.registered.commands["hipercampo.refresh"]();
+  await h.settle();
+  assert.equal(h.callsTo("graph").length, 0, "nothing to refresh");
+  try {
+    await h.registered.commands["hipercampo.showMemories"]();
+    assert.equal(h.panels.length, 1, "a new panel after the old one closed");
+  } finally { closePanels(); }
+});
+
+test("the panel reloads when it becomes visible, not when it is hidden", async () => {
+  try {
+    await h.registered.commands["hipercampo.showMemories"]();
+    const p = h.panels[0];
+    p.handlers.viewState({ webviewPanel: { visible: false } });
+    await h.settle();
+    assert.equal(h.callsTo("graph").length, 0);
+    p.handlers.viewState({ webviewPanel: { visible: true } });
+    await h.settle();
+    assert.equal(h.callsTo("graph").length, 1);
+  } finally { closePanels(); }
+});
+
+test("the panel answers webview messages and posts to its own webview", async () => {
+  try {
+    await h.registered.commands["hipercampo.showMemories"]();
+    const p = h.panels[0];
+    h.setRespond(answering({ graph: () => GRAPH }));
+    await p.handlers.message({ type: "refresh" });
+    const data = p.posted.find((m) => m.type === "data");
+    assert.ok(data, "the panel's own webview receives the data");
+    assert.equal(data.memories.length, 3);
+  } finally { closePanels(); }
+});
+
+test("the webview page has its CSP filled in and the script carries the same nonce",
+  async () => {
+    // A placeholder left in, or a nonce that differs between the policy and the
+    // <script> tag, gives a blank viewer with no error anywhere visible.
+    try {
+      await h.registered.commands["hipercampo.showMemories"]();
+      const html = h.panels[0].webview.html;
+      assert.doesNotMatch(html, /%[A-Z]+%/, "every placeholder replaced");
+      const policy = html.match(/script-src 'nonce-([^']+)'/);
+      assert.ok(policy, "the CSP restricts scripts to a nonce");
+      assert.match(html, new RegExp(`<script nonce="${policy[1].replace(/[+/=]/g, "\\$&")}"`),
+        "the viewer script carries the policy's nonce");
+      assert.match(html, /default-src 'none'/);
+    } finally { closePanels(); }
+  });
+
+// --- choosing the database, and the environment the CLI runs with -------------------
+
+test("choosing a database that was cancelled changes nothing", async () => {
+  const { send } = h.openView();
+  await send({ type: "choose-db" });
+  assert.equal(h.settings.dbPath, undefined);
+  assert.equal(h.callsTo("graph").length, 0);
+});
+
+test("a chosen database is saved and every CLI call after it runs against it", async () => {
+  const file = path.join(h.HOME, "other.db");
+  h.ui.openDialog = async () => [{ fsPath: file }];
+  const { send } = h.openView();
+  await send({ type: "choose-db" });
+  assert.equal(h.settings.dbPath, file);
+  const i = h.calls.findIndex((a) => a[0] === "graph");
+  assert.ok(i >= 0, "the view reloads from the new database");
+  assert.equal(h.envs[i].HIPERCAMPO_DB, file);
+});
+
+test("viewer settings reach the CLI's environment; an empty 'linked' overrides an inherited one",
+  async () => {
+    const { send } = h.openView();
+    const saved = process.env.HIPERCAMPO_LINKED;
+    process.env.HIPERCAMPO_LINKED = "inherited";
+    try {
+      await send({ type: "status-request" });
+      assert.equal(h.envs.at(-1).HIPERCAMPO_LINKED, "inherited", "untouched setting: inherit");
+
+      Object.assign(h.settings, { dbPath: " /m.db ", namespace: " app ", linked: "" });
+      await send({ type: "status-request" });
+      const env = h.envs.at(-1);
+      assert.equal(env.HIPERCAMPO_DB, "/m.db");
+      assert.equal(env.HIPERCAMPO_NAMESPACE, "app");
+      assert.equal(env.HIPERCAMPO_LINKED, "", "an explicit empty means: no linked contexts");
+    } finally {
+      if (saved === undefined) delete process.env.HIPERCAMPO_LINKED;
+      else process.env.HIPERCAMPO_LINKED = saved;
+    }
+  });
+
 // --- runner: every case runs, every failure is printed --------------------------------
 (async () => {
   let failed = 0;

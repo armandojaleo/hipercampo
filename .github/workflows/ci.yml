@@ -15,7 +15,14 @@ permissions:
 
 jobs:
   viewer:
-    runs-on: ubuntu-latest
+    # Windows too: the extension host handles Windows paths (VS Code's 'e:\x'
+    # against Claude Code's 'e:/x' project keys), and both bugs found there on
+    # 2026-12-01 were Windows-only. The core learned this lesson first.
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     defaults:
       run:
         working-directory: editor
@@ -38,7 +45,10 @@ jobs:
       # The viewer badge is held to the same rule as the Python one: it may
       # understate, never overstate. The floor is read FROM the badge, so the number
       # in the README and the number CI enforces cannot drift apart.
+      # Linux only: the badge is CI's Linux figure, and Windows measures about two
+      # points higher (74.3% against 72.1% once), so it adds no check here.
       - name: Viewer coverage (floor taken from the README badge)
+        if: matrix.os == 'ubuntu-latest'
         shell: bash
         run: |
           FLOOR=$(node -e "console.log(JSON.parse(require('fs').readFileSync('../.github/badges/coverage-viewer.json','utf8')).message.replace('%',''))")

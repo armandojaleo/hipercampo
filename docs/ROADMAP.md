@@ -437,13 +437,16 @@ What is still missing:
   they say nothing about whether the panel *renders* correctly. That is the
   Playwright side: 38 tests now, 81.3% of `viewer.js` lines executed — executed,
   not necessarily asserted.
-- 🟡 **The extension host.** `editor/tests/host.test.js` (2026-12-01) covers every
+- 🟢 **The extension host.** `editor/tests/host.test.js` (2026-12-01) covers every
   `onMessage` branch, the purge confirmation, and `editLinked`'s rewrite of
   `~/.claude.json` against a temporary home. It found four real bugs on its first
   run (dash-prefixed searches, failed commands re-run through other interpreters,
   Windows project keys, user/local scope confusion). `editor/tests/watch.test.js`
   covers the `.db` watcher (including the CPU-loop guard) and `postActivity` with
-  real files. Still untested: `Panel` and `chooseDatabase`.
+  real files; `Panel`, `chooseDatabase`, the environment handed to the CLI and the
+  webview's CSP nonce are covered too (28 + 8 cases). Every case that passed on first
+  run was checked by mutation: breaking the code it guards turns it red. The viewer
+  CI job now runs on Windows as well as Linux.
 
 ## Phase 7 — Engineering maturity and the path to embedded use
 
