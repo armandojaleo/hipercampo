@@ -25,7 +25,7 @@ _COPIA = "data/_t_copia.db"
 def _limpiar_copias():
     for p in Path("data").glob("_t_copia*"):
         p.unlink(missing_ok=True)
-    for p in Path("data").glob("*.before-restore"):
+    for p in Path("data").glob("*.before-restore*"):
         p.unlink(missing_ok=True)
 
 
@@ -91,13 +91,71 @@ def test_restore_backs_up_replaced_data():
     hc.store.close()
 
     restore(_COPIA, dst=ruta)
-    previa = Path(ruta + ".before-restore")
+    previas = sorted(Path("data").glob(Path(ruta).name + ".before-restore*"))
+    assert len(previas) == 1, previas
+    previa = previas[0]
     assert previa.exists(), "restauró sin guardar lo que destruía"
     con = sqlite3.connect(str(previa))
     textos = [r[0] for r in con.execute("SELECT text FROM memories")]
     con.close()
     assert any("no quiero perder" in t for t in textos), "la red de seguridad está vacía"
     previa.unlink(missing_ok=True)
+    _limpiar_copias()
+
+
+def _texts(path) -> list:
+    con = sqlite3.connect(str(path))
+    try:
+        return [r[0] for r in con.execute("SELECT text FROM memories")]
+    finally:
+        con.close()
+
+
+def _seed(path, text):
+    m = Hipercampo(path, namespace="test")
+    m.remember(text, 0.9)
+    m.store.close()
+
+
+def test_undoing_a_restore_gives_the_original_back():
+    """The obvious undo is restoring the safety copy. With ONE fixed safety
+    file, that first backed the wrong memory up OVER it and then restored it:
+    the original was gone from every file. Restoring A then B did the same."""
+    _limpiar_copias()
+    ruta = "data/_t_bk_undo.db"
+    for suf in ("", "-wal", "-shm"):
+        Path(ruta + suf).unlink(missing_ok=True)
+    _seed(ruta, "ORIGINAL precious memory that must survive any restore")
+    _seed(_COPIA, "WRONG copy restored by mistake")
+    _seed(_COPIA + "2", "ANOTHER wrong copy restored after it")
+
+    restore(_COPIA, dst=ruta)
+    restore(_COPIA + "2", dst=ruta)
+    safety = sorted(Path("data").glob("_t_bk_undo.db.before-restore*"))
+    holding = [p for p in safety if any("ORIGINAL" in t for t in _texts(p))]
+    assert holding, f"the original is in no safety copy: {safety}"
+    restore(str(holding[0]), dst=ruta)
+    assert any("ORIGINAL" in t for t in _texts(ruta)), "undo did not bring it back"
+    for p in Path("data").glob("_t_bk_undo.db*"):
+        p.unlink(missing_ok=True)
+    _limpiar_copias()
+
+
+def test_restore_works_over_a_damaged_memory():
+    """Restore exists for when the live file is broken, and that was exactly
+    when it refused: backing up a corrupt file through SQLite raised."""
+    _limpiar_copias()
+    ruta = "data/_t_bk_corrupt.db"
+    for suf in ("", "-wal", "-shm"):
+        Path(ruta + suf).unlink(missing_ok=True)
+    _seed(_COPIA, "the good copy")
+    Path(ruta).write_bytes(b"this is not a database at all" * 100)
+    restore(_COPIA, dst=ruta)
+    assert any("good copy" in t for t in _texts(ruta))
+    safety = list(Path("data").glob("_t_bk_corrupt.db.before-restore*"))
+    assert any(p.read_bytes().startswith(b"this is not") for p in safety), safety
+    for p in Path("data").glob("_t_bk_corrupt.db*"):
+        p.unlink(missing_ok=True)
     _limpiar_copias()
 
 
