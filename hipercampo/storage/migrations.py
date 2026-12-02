@@ -244,7 +244,7 @@ def backup_before_migrating(db: sqlite3.Connection, path: str,
         if not db.execute(
                 "SELECT 1 FROM sqlite_master WHERE type='table' "
                 "AND name='memories'").fetchone():
-            return                              # new DB: nothing to back up
+            return None                         # new DB: nothing to back up
         copy = sqlite3.connect(dest)            # `with` would commit, not close
         try:
             db.backup(copy)                     # consistent copy, not a file cp

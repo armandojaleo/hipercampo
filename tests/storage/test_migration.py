@@ -177,7 +177,7 @@ def test_migration_creates_versioned_surprise_state():
         "SELECT name FROM sqlite_master WHERE type='table'"
     )}
     assert {"surprise_counts", "surprise_history"} <= tablas
-    assert hc.store.db.execute("PRAGMA user_version").fetchone()[0] >= 7   # the step that created them
+    assert hc.store.db.execute("PRAGMA user_version").fetchone()[0] >= 7   # created at v7
     total = hc.surprise.total
     assert total > 0
     hc.close()
