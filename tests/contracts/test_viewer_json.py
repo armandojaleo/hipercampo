@@ -20,6 +20,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # tests/
@@ -133,6 +134,7 @@ def test_server_entries_have_every_key_the_viewer_reads():
             servers = [x for x in _cli("status")["mcp"]["servers"] if x["pid"] == srv.pid]
             if servers:
                 break
+            time.sleep(0.25)
         assert servers, "the server we started is not listed: the check would be vacuous"
     finally:
         srv.kill()

@@ -47,6 +47,40 @@ def test_a_process_that_only_names_the_server_is_not_one():
     assert procs._matches(["python3", "-m", "hipercampo.server"])     # psutil argv
 
 
+def test_without_psutil_ps_output_is_parsed_after_the_start_date(monkeypatch):
+    """ps -eo pid=,lstart=,args= puts the start DATE before the command. The
+    argv matcher was handed the whole line, saw "Tue" as the program, and
+    listed no server at all on Linux/macOS without psutil (CI caught it)."""
+    import subprocess
+
+    class Out:
+        stdout = ("  4242 Tue Dec  2 15:03:40 2026 /usr/bin/python3 -m hipercampo.server\n"
+                  "  4243 Tue Dec  2 15:03:41 2026 grep hipercampo.server\n")
+
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: Out())
+    found = procs._via_posix()
+    assert [p["pid"] for p in found] == [4242], found
+    assert found[0]["cmd"] == "/usr/bin/python3 -m hipercampo.server"
+    assert found[0]["started_at"]
+
+
+def test_every_listing_path_has_the_same_keys(monkeypatch):
+    """The viewer reads p.namespace; the Windows and ps paths left it out."""
+    import subprocess
+
+    class Ps:
+        stdout = "  4242 Tue Dec  2 15:03:40 2026 python3 -m hipercampo.server\n"
+
+    class Win:
+        stdout = "4242|2026-12-02T15:03:40|python.exe -m hipercampo.server\n"
+
+    keys = {"pid", "started_at", "cmd", "db", "namespace"}
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: Ps())
+    assert set(procs._via_posix()[0]) == keys
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: Win())
+    assert set(procs._via_windows()[0]) == keys
+
+
 def test_listing_does_not_crash_and_returns_expected_shape():
     procesos = procs.list_servers()                          # puede haber 0: es válido
     assert isinstance(procesos, list)

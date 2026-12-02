@@ -117,7 +117,8 @@ def _via_windows() -> list[dict]:
             t = time.mktime(time.strptime(started_at, "%Y-%m-%dT%H:%M:%S"))
         except ValueError:
             t = None
-        out.append({"pid": int(pid), "started_at": t, "cmd": cmd.strip(), "db": None})
+        out.append({"pid": int(pid), "started_at": t, "cmd": cmd.strip(), "db": None,
+                    "namespace": None})
     return out
 
 
@@ -134,10 +135,10 @@ def _via_posix() -> list[dict]:
         if len(chunks) != 2 or not chunks[0].isdigit():
             continue
         pid, rest = int(chunks[0]), chunks[1]
-        if not _matches(rest) or pid == os.getpid():
-            continue
         t = None
-        # lstart takes up 5 fixed fields ("Tue Jul 22 21:14:10 2026") before the command
+        # lstart takes up 5 fixed fields ("Tue Jul 22 21:14:10 2026") BEFORE the
+        # command: it has to come off first, or the argv matcher sees "Tue" as the
+        # program and recognises no server at all.
         fields = rest.split(None, 5)
         if len(fields) == 6:
             try:
@@ -145,7 +146,10 @@ def _via_posix() -> list[dict]:
                 rest = fields[5]
             except ValueError:
                 pass
-        out.append({"pid": pid, "started_at": t, "cmd": rest, "db": None})
+        if not _matches(rest) or pid == os.getpid():
+            continue
+        out.append({"pid": pid, "started_at": t, "cmd": rest, "db": None,
+                    "namespace": None})
     return out
 
 
