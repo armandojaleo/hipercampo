@@ -359,7 +359,12 @@ function writeLinkedValue(target: LinkedTarget, value: string): void {
   // server name is how a local edit used to rewrite the user-scope server.
   if (!apply(serversOf(data, target)))
     throw new Error(`Server "${target.server}" not found in ${target.file}`);
-  fs.writeFileSync(`${target.file}.bak-hipercampo`, raw, "utf8");
+  // The backup name is removed and created fresh ("wx": never follows a link a
+  // cloned repo may have planted there), readable by the owner only: ~/.claude.json
+  // holds account data and server env, tokens included.
+  const bak = `${target.file}.bak-hipercampo`;
+  fs.rmSync(bak, { force: true });
+  fs.writeFileSync(bak, raw, { encoding: "utf8", mode: 0o600, flag: "wx" });
   const indent = detectIndent(raw);
   fs.writeFileSync(target.file, JSON.stringify(data, null, indent) + "\n", "utf8");
 }
@@ -436,14 +441,14 @@ async function reclassify(id: number, namespace: string | undefined): Promise<bo
     }))?.trim();
   }
   if (!destination) return false;
-  await run(["reclassify", "--ids", String(id), "--to", destination, "--namespace", source]);
+  await run(["reclassify", "--ids", String(id), `--to=${destination}`, `--namespace=${source}`]);
   return true;
 }
 
 /** Put a memory to sleep, wake it, or purge it after confirmation. Return true on change. */
 async function mutate(id: number, namespace: string | undefined,
   action: "forget" | "wake" | "purge"): Promise<boolean> {
-  const nsArgs = namespace ? ["--namespace", namespace] : [];
+  const nsArgs = namespace ? [`--namespace=${namespace}`] : [];
   if (action === "wake") {
     await run(["dormant", "--ids", String(id), "--wake", ...nsArgs]);
     return true;
@@ -643,7 +648,7 @@ function html(webview: vscode.Webview, ctx: vscode.ExtensionContext): string {
   const uri = (f: string) =>
     webview.asWebviewUri(vscode.Uri.file(path.join(ctx.extensionPath, "media", f)));
   const csp = `default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; `
-    + `script-src 'nonce-${nonce}';`;
+    + `script-src 'nonce-${nonce}'; form-action 'none'; base-uri 'none';`;
   // Viewer language follows VS Code (es/en). This bilingual community defaults to
   // English and uses Spanish when VS Code does. The webview reads the document lang.
   const lang = vscode.env.language.toLowerCase().startsWith("es") ? "es" : "en";

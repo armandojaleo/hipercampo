@@ -37,11 +37,14 @@ test("forget and wake put the memory to sleep or wake it, in its own context, th
   async () => {
     const { send } = h.openView();
     await send({ type: "mutate", id: 7, namespace: "app", action: "forget" });
-    assert.deepEqual(h.callsTo("dormant").at(-1), ["dormant", "--ids", "7", "--namespace", "app"]);
+    assert.deepEqual(h.callsTo("dormant").at(-1), ["dormant", "--ids", "7", "--namespace=app"]);
     await send({ type: "mutate", id: 7, namespace: "app", action: "wake" });
     assert.deepEqual(h.callsTo("dormant").at(-1),
-      ["dormant", "--ids", "7", "--wake", "--namespace", "app"]);
+      ["dormant", "--ids", "7", "--wake", "--namespace=app"]);
     assert.equal(h.callsTo("graph").length, 2, "each change reloads the view");
+    // A namespace is data: one that starts with "-" must stay a value, never an option.
+    await send({ type: "mutate", id: 7, namespace: "-x", action: "forget" });
+    assert.deepEqual(h.callsTo("dormant").at(-1), ["dormant", "--ids", "7", "--namespace=-x"]);
   });
 
 test("a memory with no namespace is not given an empty --namespace", async () => {
@@ -64,7 +67,7 @@ test("a confirmed purge runs non-interactively in the memory's context", async (
   h.ui.warning = async (_m, items) => items[0];
   await send({ type: "mutate", id: 7, namespace: "app", action: "purge" });
   assert.deepEqual(h.callsTo("purge").at(-1),
-    ["purge", "--ids", "7", "--yes", "--namespace", "app"]);
+    ["purge", "--ids", "7", "--yes", "--namespace=app"]);
 });
 
 test("moving a memory offers the other contexts, not its own", async () => {
@@ -75,7 +78,7 @@ test("moving a memory offers the other contexts, not its own", async () => {
   await send({ type: "reclassify", id: 1, namespace: "app" });
   assert.deepEqual(offered, ["infra", T.newContext]);
   assert.deepEqual(h.callsTo("reclassify").at(-1),
-    ["reclassify", "--ids", "1", "--to", "infra", "--namespace", "app"]);
+    ["reclassify", "--ids", "1", "--to=infra", "--namespace=app"]);
 });
 
 test("moving to a new context trims the typed name; cancelling moves nothing", async () => {
@@ -85,7 +88,7 @@ test("moving to a new context trims the typed name; cancelling moves nothing", a
   h.ui.inputBox = async () => "  research  ";
   await send({ type: "reclassify", id: 1, namespace: "app" });
   assert.deepEqual(h.callsTo("reclassify").at(-1),
-    ["reclassify", "--ids", "1", "--to", "research", "--namespace", "app"]);
+    ["reclassify", "--ids", "1", "--to=research", "--namespace=app"]);
 
   h.reset();
   h.ui.quickPick = async () => T.newContext;
@@ -314,6 +317,26 @@ test("rewriting ~/.claude.json keeps everything else, its indentation, and a byt
     assert.equal("HIPERCAMPO_LINKED" in h.readHomeJson(".claude.json").mcpServers.hc.env, false);
   });
 
+test("a planted link at the backup path does not overwrite the file it points to",
+  async () => {
+    // writeFileSync follows the name: a .bak-hipercampo planted as a link (a cloned
+    // repo can ship .mcp.json.bak-hipercampo) made the backup overwrite its target.
+    const fs = require("node:fs"), path = require("node:path");
+    h.state.workspaceFolders = undefined;
+    const file = h.writeHomeJson(".claude.json", {
+      mcpServers: { hc: hcServer({ HIPERCAMPO_NAMESPACE: "x", HIPERCAMPO_LINKED: "a" }) } });
+    const victim = path.join(path.dirname(file), "victim.txt");
+    fs.writeFileSync(victim, "precious");
+    fs.rmSync(file + ".bak-hipercampo", { force: true });
+    fs.linkSync(victim, file + ".bak-hipercampo");       // hard link: no privilege needed
+    h.ui.inputBox = async () => "b";
+    await h.registered.commands["hipercampo.editLinked"]();
+    assert.equal(fs.readFileSync(victim, "utf8"), "precious", "the link's target was overwritten");
+    assert.equal(h.readHomeJson(".claude.json").mcpServers.hc.env.HIPERCAMPO_LINKED, "b");
+    if (process.platform !== "win32")
+      assert.equal(fs.statSync(file + ".bak-hipercampo").mode & 0o077, 0, "backup readable by others");
+  });
+
 test("with no hipercampo server configured anywhere, the viewer's own setting is edited",
   async () => {
     h.state.workspaceFolders = undefined;
@@ -390,6 +413,8 @@ test("the webview page has its CSP filled in and the script carries the same non
       assert.match(html, new RegExp(`<script nonce="${policy[1].replace(/[+/=]/g, "\\$&")}"`),
         "the viewer script carries the policy's nonce");
       assert.match(html, /default-src 'none'/);
+      assert.match(html, /form-action 'none'/, "no form can post anywhere");
+      assert.match(html, /base-uri 'none'/, "no <base> can redirect relative URLs");
     } finally { closePanels(); }
   });
 
