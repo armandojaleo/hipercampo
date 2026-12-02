@@ -113,3 +113,36 @@ def test_an_install_from_before_checkpoints_reports_itself_incomplete(tmp_path):
                      for e in ("SessionStart", "UserPromptSubmit")}}
     (settings / "settings.json").write_text(json.dumps(old), encoding="utf-8")
     assert hooksetup.hook_installed("project", str(tmp_path)) is False
+
+
+def test_a_bom_settings_file_is_read_not_replaced(tmp_path):
+    """Windows editors and PowerShell 5.1 write UTF-8 WITH a BOM. Reading that
+    as plain utf-8 failed to parse, the failure was treated as "no file", and
+    the write replaced the user's settings.json with only our hooks: their
+    permissions and model gone, reported as a success."""
+    settings = tmp_path / ".claude"
+    settings.mkdir()
+    (settings / "settings.json").write_bytes(
+        b'\xef\xbb\xbf{"permissions": {"allow": ["Bash(git:*)"]}, "model": "opus"}')
+
+    hooksetup.install_hook("project", str(tmp_path))
+
+    written = json.loads((settings / "settings.json").read_text("utf-8-sig"))
+    assert written["permissions"] == {"allow": ["Bash(git:*)"]}, written
+    assert written["model"] == "opus", written
+    assert "SessionStart" in written["hooks"]
+
+
+def test_an_unparseable_settings_file_is_refused_and_left_intact(tmp_path):
+    """A file we cannot read is not an empty file. Overwriting it destroys
+    whatever the user had in it; refusing costs them one fix and a rerun."""
+    import pytest
+    settings = tmp_path / ".claude"
+    settings.mkdir()
+    broken = '{"permissions": {"allow": ["Bash(ls)"],}, // trailing comma\n}'
+    (settings / "settings.json").write_text(broken, encoding="utf-8")
+
+    with pytest.raises(ValueError, match="settings.json"):
+        hooksetup.install_hook("project", str(tmp_path))
+
+    assert (settings / "settings.json").read_text("utf-8") == broken

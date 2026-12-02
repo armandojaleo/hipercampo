@@ -119,3 +119,32 @@ def test_cli_install_refuses_instead_of_crashing_on_closed_stdin(tmp_path):
     assert r.returncode == 2, r.stderr
     assert "Traceback" not in r.stderr, r.stderr
     assert "re-run" in r.stderr.lower(), r.stderr
+
+
+def test_a_bom_mcp_json_keeps_its_other_servers(tmp_path):
+    """Same failure as in hooksetup: a BOM made the file unparseable, that was
+    read as "no file", and the write dropped every other server it declared."""
+    (tmp_path / ".mcp.json").write_bytes(
+        b'\xef\xbb\xbf{"mcpServers": {"github": {"command": "gh-mcp"}}}')
+
+    mcpsetup.install_isolated(str(tmp_path))
+
+    written = json.loads((tmp_path / ".mcp.json").read_text("utf-8-sig"))
+    assert written["mcpServers"]["github"] == {"command": "gh-mcp"}, written
+    assert "hipercampo" in written["mcpServers"]
+
+
+def test_an_unparseable_claude_json_is_refused_and_left_intact(tmp_path, monkeypatch):
+    """`--shared` writes ~/.claude.json, which holds all of Claude Code's state.
+    If it cannot be parsed (half-written by a running session, hand-edited),
+    replacing it with `{"mcpServers": ...}` would wipe that state."""
+    import pytest
+    target = tmp_path / ".claude.json"
+    broken = '{"projects": {"/x": {"history": []}}, "mcpServers": {'
+    target.write_text(broken, encoding="utf-8")
+    monkeypatch.setattr(mcpsetup, "global_mcp_path", lambda: target)
+
+    with pytest.raises(ValueError, match=".claude.json"):
+        mcpsetup.install_shared(str(tmp_path / "proj"))
+
+    assert target.read_text("utf-8") == broken

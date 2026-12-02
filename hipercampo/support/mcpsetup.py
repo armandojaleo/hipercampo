@@ -34,17 +34,46 @@ def _server_entry(namespace: str, extra_env: dict[str, str] | None = None) -> di
     return {"command": sys.executable, "args": ["-m", "hipercampo.server"], "env": env}
 
 
-def _load_json(path: Path) -> dict:
+def load_json_config(path: Path) -> dict:
+    """Reads a config file that is about to be merged into and written back.
+
+    A MISSING file is an empty one. A file that exists but cannot be parsed is
+    NOT: treating it as `{}` and writing the merge back replaced the user's
+    whole file (their other servers, permissions, all of ~/.claude.json) with
+    our one entry, and reported success. So it raises, and nothing is written.
+    `utf-8-sig` because Windows editors and PowerShell 5.1 add a BOM, which
+    plain utf-8 decoding turns into a parse error — the common way to get here.
+    """
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
+        raw = path.read_text(encoding="utf-8-sig")
+    except FileNotFoundError:
         return {}
+    try:
+        data = json.loads(raw)
+    except ValueError as e:
+        raise ValueError(f"{path} is not valid JSON ({e}). hipercampo will not "
+                         "overwrite a file it cannot read: fix it and re-run.") from e
+    if not isinstance(data, dict):
+        raise ValueError(f"{path} holds a JSON {type(data).__name__}, not an object: "
+                         "hipercampo will not overwrite it. Fix it and re-run.")
+    return data
 
 
-def _write_json(path: Path, data: dict) -> None:
+def write_json_atomic(path: Path, data: dict) -> None:
+    """Whole file or nothing: `write_text` truncates first, so an interruption
+    mid-write (or a disk-full) left a half-written config behind."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    try:
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n",
+                       encoding="utf-8")
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+_load_json = load_json_config
+_write_json = write_json_atomic
 
 
 def project_mcp_path(path: str) -> Path:

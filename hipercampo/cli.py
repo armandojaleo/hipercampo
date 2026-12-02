@@ -581,7 +581,11 @@ def cmd_hook_install(args) -> int:
     scope = "global" if getattr(args, "global_", False) else "project"
     path = (None if scope == "global" else
            os.path.abspath(getattr(args, "path", None) or os.getcwd()))
-    result = hooksetup.install_hook(scope, path)
+    try:
+        result = hooksetup.install_hook(scope, path)
+    except (OSError, ValueError) as e:
+        print(f"Cannot install the hook: {e}", file=sys.stderr)
+        return 1
     print(json.dumps(result, ensure_ascii=False))
     if result["installed"]:
         print("\nOpen /hooks once (or restart Claude Code) to load it.",
@@ -626,11 +630,15 @@ def cmd_install(args) -> int:
             return 2
         mode = "shared" if answer.startswith("s") else "isolated"
 
-    mcp_result = mcpsetup.install(target, mode)
-    config.set_project_enabled(target, True)
-    hook_result = None
-    if not hooksetup.hook_installed("global"):
-        hook_result = hooksetup.install_hook("global")
+    try:
+        mcp_result = mcpsetup.install(target, mode)
+        config.set_project_enabled(target, True)
+        hook_result = None
+        if not hooksetup.hook_installed("global"):
+            hook_result = hooksetup.install_hook("global")
+    except (OSError, ValueError) as e:
+        print(f"Cannot install: {e}", file=sys.stderr)
+        return 1
 
     out = {"project": target, "mode": mode, "mcp": mcp_result, "enabled": True,
            "hook": hook_result}

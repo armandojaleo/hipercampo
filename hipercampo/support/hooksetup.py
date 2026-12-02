@@ -15,6 +15,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+from .mcpsetup import load_json_config, write_json_atomic
+
 _COMMAND = "python -m hipercampo.cli hook"
 _EVENTS = {
     "SessionStart": "recordando quién soy trabajando...",
@@ -59,10 +61,12 @@ def hook_installed(scope: str, path: str | None = None) -> bool:
     error — this is a read used to decide whether to SUGGEST, not act."""
     target = settings_path(scope) if scope == "global" else project_settings_path(path or ".")
     try:
-        data = json.loads(target.read_text(encoding="utf-8"))
+        data = json.loads(target.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return False
     hooks = data.get("hooks", {}) if isinstance(data, dict) else {}
+    if not isinstance(hooks, dict):
+        return False
     return all(_has_our_hook(hooks.get(event), event) for event in _EVENTS)
 
 
@@ -72,14 +76,14 @@ def install_hook(scope: str, path: str | None = None) -> dict:
     other top-level keys). Idempotent: running it twice does not duplicate
     entries. Returns {"installed": [...], "already_present": [...], "path": str}."""
     target = settings_path(scope) if scope == "global" else project_settings_path(path or ".")
-    try:
-        data = json.loads(target.read_text(encoding="utf-8"))
-        if not isinstance(data, dict):
-            data = {}
-    except (OSError, ValueError):
-        data = {}
+    # Raises on a file that exists but cannot be read: merging into `{}` and
+    # writing back would replace the user's whole settings.json.
+    data = load_json_config(target)
 
     hooks = data.setdefault("hooks", {})
+    if not isinstance(hooks, dict):
+        raise ValueError(f'{target}: "hooks" is not an object; hipercampo will not '
+                         "rewrite it. Fix it and re-run.")
     installed, present = [], []
     for event, status_message in _EVENTS.items():
         groups = hooks.setdefault(event, [])
@@ -97,7 +101,5 @@ def install_hook(scope: str, path: str | None = None) -> dict:
         installed.append(event)
 
     if installed:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n",
-                          encoding="utf-8")
+        write_json_atomic(target, data)
     return {"path": str(target), "installed": installed, "already_present": present}
