@@ -920,12 +920,20 @@ class Hipercampo:
         half = DECAY_HALF_LIFE_DAYS * 86400
         to_prune: list[int] = []
         decayed_rows: list[tuple[int, float]] = []
+        # Stored strength is already decayed up to the last real run. Decaying
+        # it again by the whole age since last_access compounded: three runs in
+        # a row forgot a 14-day-old memory. So the clock starts at whichever is
+        # later, the last access or the last decay.
+        try:
+            decayed_at = float(self.store.get_meta("decayed_at", 0) or 0)
+        except ValueError:
+            decayed_at = 0.0
 
         for r in self.store.all(only_active=False, own_only=True):
             # Semantic knowledge lasts LONGER (decays 5x slower), but isn't
             # immortal: a bad or stale consolidation can also be pruned.
             life = half * (5.0 if r["kind"] == "semantic" else 1.0)
-            age = now - r["last_access"]
+            age = max(0.0, now - max(r["last_access"], decayed_at))
             decayed = r["strength"] * (0.5 ** (age / life))
             protected = r["importance"] >= 0.8
             candidate = decayed < FORGET_STRENGTH_FLOOR    # time flags it
@@ -941,10 +949,15 @@ class Hipercampo:
         # would confirm the caller's atomization mid-way, and remember's
         # "all or nothing" stopped being that. Here, if we're the outer
         # transaction it commits, and if not, it just participates.
+        if dry_run:                                   # a report changes nothing
+            audit.log("forget", f"{len(to_prune)} would go dormant", dry_run=True)
+            return {"forgotten": len(to_prune), "ids": to_prune, "dry_run": True,
+                    "note": "dry run: nothing changed"}
         with self.store.transaction():
             self.store.set_strengths(decayed_rows)
             if to_prune:
                 self.store.mark_dormant(to_prune)     # go dormant, DON'T delete
+            self.store.set_meta("decayed_at", now)
         audit.log("forget", f"{len(to_prune)} gone dormant", dry_run=dry_run or None)
         return {"forgotten": len(to_prune), "ids": to_prune, "dry_run": dry_run,
                 "note": "dormant, not deleted; can resurface via muse"}

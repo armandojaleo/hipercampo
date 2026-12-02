@@ -72,6 +72,38 @@ def test_importance_protects_even_without_use():
     assert imp in vivos and triv not in vivos
 
 
+# Un DRY RUN no toca nada ------------------------------------------------------
+def test_forget_dry_run_forgets_nothing():
+    """hc_forget defaults to dry_run=True as the safe report. It still called
+    mark_dormant: the report put the memories it listed to sleep."""
+    hc = fresh()
+    triv = hc.remember("dato trivial: hoy hubo niebla", 0.2)["id"]
+    _envejecer(hc, 120)
+    rep = hc.forget(dry_run=True)
+    assert triv in rep["ids"], rep
+    row = hc.store.db.execute("SELECT dormant FROM memories WHERE id=?", (triv,)).fetchone()
+    assert row[0] == 0, "a dry run put a memory to sleep"
+
+
+# El olvido no se COMPONE al repetirse ----------------------------------------
+def test_forgetting_does_not_compound_across_runs():
+    """Each run decayed the ALREADY-decayed strength by the full age since
+    last_access, so three back-to-back runs forgot a 14-day-old memory the
+    documented curve keeps for weeks. Running sleep more often must not make
+    the memory forget faster."""
+    hc = fresh()
+    mid = hc.remember("nota: el aparcamiento cierra a las diez", 0.2)["id"]
+    _envejecer(hc, 14)
+    hc.forget(dry_run=False)
+    first = hc.store.db.execute("SELECT strength FROM memories WHERE id=?", (mid,)).fetchone()[0]
+    for _ in range(4):
+        hc.forget(dry_run=False)
+    row = hc.store.db.execute("SELECT strength, dormant FROM memories WHERE id=?",
+                              (mid,)).fetchone()
+    assert row[1] == 0, "forgotten by repetition, not by time"
+    assert abs(row[0] - first) < 0.01, f"strength kept falling: {first} -> {row[0]}"
+
+
 # Los ejes se EXPONEN en el recall --------------------------------------------
 def test_recall_exposes_axes():
     hc = fresh()
