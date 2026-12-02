@@ -124,6 +124,20 @@ def test_updating_an_archived_fact_does_not_leave_the_group_asserting_it():
     assert "backups run on host kestrel01 every night" in live, live
 
 
+def test_restating_a_superseded_fact_is_stored_again():
+    """The superseded row still counted for redundancy: saying the old fact again
+    (Dublin back to Frankfurt) was 'redundant', nothing was stored, and the
+    retired row got reinforced instead."""
+    hc = fresh()
+    hc.remember("el servidor de producción está alojado en Frankfurt", 0.7)
+    hc.update("dónde está alojado el servidor de producción",
+              "el servidor de producción está alojado en Dublín")
+    r = hc.remember("el servidor de producción está alojado en Frankfurt", 0.7)
+    assert r["stored"], r
+    live = [m["text"] for m in hc.store.all() if not m["superseded"]]
+    assert any("Frankfurt" in t for t in live), live
+
+
 if __name__ == "__main__":
     fails = 0
     for name, fn in sorted(globals().items()):

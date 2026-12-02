@@ -91,6 +91,39 @@ def _clip01(x: float) -> float:
         return 0.5
 
 
+def _bounded_int(x, lo: int, hi: int, default: int) -> int:
+    """An integer argument from outside, clamped to [lo, hi]. NaN, infinities
+    and non-numbers fall back to `default` instead of raising mid-tool."""
+    try:
+        f = float(x)
+        if f != f:                                   # NaN
+            return default
+        if f in (float("inf"), float("-inf")):
+            return hi if f > 0 else lo
+        return max(lo, min(hi, int(x)))
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+_SQLITE_INT = (-(2**63), 2**63 - 1)
+
+
+def _valid_ids(ids) -> list[int]:
+    """Ids that can exist: integers SQLite can hold. Anything else is an id
+    that names nothing, so it's dropped, not an OverflowError."""
+    out = []
+    for i in ids if isinstance(ids, (list, tuple)) else [ids]:
+        if isinstance(i, bool):
+            continue
+        try:
+            n = int(i)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if _SQLITE_INT[0] <= n <= _SQLITE_INT[1]:
+            out.append(n)
+    return out
+
+
 def _validate_text(text: str) -> str:
     if not isinstance(text, str):
         raise ValueError("text must be a string")
@@ -229,7 +262,7 @@ class Hipercampo:
         from .identity import format_identity
         ss = self._self_store()
         rows = sorted(ss.all(only_active=False, include_dormant=True),
-                       key=lambda r: r["created"])[-max(1, int(k)):]
+                       key=lambda r: r["created"])[-_bounded_int(k, 1, 10_000, 40):]
         return {"n": len(rows), "text": format_identity(rows),
                 "items": [_annotate({"id": r["id"], "text": r["text"]}, r["text"])
                           for r in rows]}
@@ -239,10 +272,11 @@ class Hipercampo:
         """Unlearn: a rule can stop holding. Deleted for good —what guides
         how work gets done shouldn't stay half-alive and confusing."""
         ss = self._self_store()
-        row = ss.get(memory_id)
+        valid = _valid_ids(memory_id)
+        row = ss.get(valid[0]) if valid else None
         if row is None:
             return {"error": f"nothing learned with id {memory_id}"}
-        ss.delete([memory_id], secure=True)   # a retired rule shouldn't stay half-readable
+        ss.delete([row["id"]], secure=True)   # a retired rule shouldn't stay half-readable
         audit.log("unlearn", f"deliberately forgotten id={memory_id}")
         return {"unlearned": memory_id, "text": row["text"]}
 
@@ -370,7 +404,10 @@ class Hipercampo:
         # context it vetoed the write: this project kept nothing of its own
         # and "reinforced" a row it may only read. Linking still sees all.
         own_ns = self.store.namespace
-        own_pos = [i for i, r in enumerate(actives) if r["namespace"] == own_ns]
+        # A superseded row is history, not knowledge: restating the old fact
+        # must store it again, not reinforce the retired row.
+        own_pos = [i for i, r in enumerate(actives)
+                   if r["namespace"] == own_ns and not r["superseded"]]
         if own_pos:
             j = own_pos[int(np.argmax(sims_act[own_pos]))]
             best_sim, best_id = float(sims_act[j]), actives[j]["id"]
@@ -520,7 +557,8 @@ class Hipercampo:
 
         best, best_sim = None, 0.0
         if memory_id is not None:
-            best = self.store.get(memory_id)
+            valid = _valid_ids(memory_id)
+            best = self.store.get(valid[0]) if valid else None
             if best is not None and best["namespace"] != self.store.namespace:
                 return {"error": f"memory {memory_id} belongs to a linked project "
                                  f"({best['namespace']}): it can be read, not corrected "
@@ -666,12 +704,12 @@ class Hipercampo:
         many were looked at and whether it was capped.
         """
         t0 = time.time()
-        k = max(1, min(int(k), 100))
-        hops = max(0, min(int(hops), 5))
+        k = _bounded_int(k, 1, 100, 5)
+        hops = _bounded_int(hops, 0, 5, 0)
         if not isinstance(query, str) or not query.strip():
             return []                                # empty query -> no results
         if max_scan is not None:
-            max_scan = max(1, int(max_scan))
+            max_scan = _bounded_int(max_scan, 1, 2**31, 2**31)
         qhv = encode_text(query)
         recall_mode = "scan"
         nav_visits = None
@@ -883,7 +921,7 @@ class Hipercampo:
         agent reads the detail it chose. Asking for an id is the clearest
         usage signal there is, so it reinforces. Ids that don't exist or
         aren't readable from this project are simply absent."""
-        ids = [int(i) for i in ids][:50]
+        ids = _valid_ids(ids)[:50]
         rows = self.store.get_many(ids)
         # The identity index points into `__self__`, readable from anywhere.
         own = [r["id"] for r in rows.values()]
@@ -1284,6 +1322,8 @@ class Hipercampo:
         """
         if not isinstance(query, str) or not query.strip():
             return []
+        k = _bounded_int(k, 1, 50, 3)
+        hops = _bounded_int(hops, 1, 10, 3)
         qhv = encode_text(query)
         rows = [r for r in self.store.all(only_active=False, include_dormant=True)
                 if not r["superseded"]]
