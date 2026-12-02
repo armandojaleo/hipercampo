@@ -72,6 +72,7 @@ _DECLINED = re.compile(
     r"(?i)\b(unknown|can(?:no|')t (?:determine|tell|find|answer)|"
     r"(?:don't|do not) (?:have|know)|no (?:project|prior|context|information)|"
     r"(?:directory|project) (?:is|appears|seems) (?:to be )?empty|"
+    r"(?:directory|project) (?:doesn't|does not) (?:contain|have) any|"
     r"doesn't have a project|could you (?:clarify|share)|can you clarify)\b")
 
 

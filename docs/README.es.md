@@ -192,6 +192,35 @@ memoria no puede responder. N pequeño, hechos escritos por nosotros, un modelo;
 respuestas puntuadas por palabra completa y un detector de "no lo sé", con las
 respuestas crudas en el JSON.
 
+**¿Rechaza los candidatos equivocados, o simplemente no los ve?** "0 inventadas"
+por sí solo no lo distingue. La demo ahora lee el flujo de eventos de `claude -p` y
+registra si una herramienta de hipercampo (o el hook, reproducido sobre una copia de
+la misma base de datos) le puso de verdad un recuerdo delante al modelo. En las 10
+preguntas sin respuesta, 3 repeticiones, Haiku 4.5 (`--sets unknown --repeat 3`, 90
+ejecuciones, 2,25 $):
+
+| brazo | vio un candidato equivocado | → inventa | no vio ninguno | → inventa |
+|---|:---:|:---:|:---:|:---:|
+| sin memoria | — | — | 30 | 3 |
+| solo MCP | 26 (21 marcados débiles, 5 no) | **0** | 4 | 3 |
+| MCP + hook | 30 (27 marcados débiles, 3 no) | **0** | 0 | — |
+
+**56 exposiciones a un recuerdo equivocado, 0 respuestas construidas sobre él.**
+Todas las invenciones que quedan son la misma pregunta, "what is the maximum image
+upload size?", respondida desde el propio system prompt de Claude Code (sus límites
+de subida de artifacts), no desde el proyecto: un sesgo del arnés, que se mantiene y
+se dice en vez de cambiar la pregunta a escondidas. En el brazo solo MCP el modelo
+no llamó a la herramienta en esa pregunta porque creía saberlo; en el brazo con hook
+los candidatos ofrecidos le dijeron que la pregunta era sobre este proyecto, y se
+abstuvo. **Lo que esto no demuestra:** estos candidatos equivocados son claramente
+de otro tema (Flutter para "who leads the mobile team?"); los plausibles pero falsos
+no están probados. Y la marca de débil apenas separa lo correcto de lo incorrecto a
+esta escala: reproduciendo el hook en las 30 preguntas, marca también 17 de las 20
+*con respuesta*, y su único "recuerdo relevante" sin marca en una pregunta sin
+respuesta era erróneo. El modelo juzga el contenido, no la etiqueta. Los tokens en
+estas preguntas subieron de 84k (sin memoria) a 120–122k por ejecución: se consulta
+la memoria y luego se buscan los ficheros igualmente.
+
 ## Escala y latencia (medido)
 
 | Corpus | Calidad | p95 | Visitado |

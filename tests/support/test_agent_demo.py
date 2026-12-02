@@ -37,6 +37,10 @@ def test_scoring_tells_correct_unknown_and_invented_apart():
             "yet. Can you clarify?"):
         assert A.score(declined, "Frankfurt") == "unknown", declined
         assert A.score(declined, None) == "correct", declined
+    # Real Haiku decline, 2026-12-02, scored "invented" by the first regex.
+    decline = ("The working directory doesn't contain any project files yet. Do you "
+               "have a project repository to load, or would you like to set one up?")
+    assert A.score(decline, None) == "correct", decline
     # ...while a confident made-up fact still is one.
     assert A.score("The maximum image upload size is **20 MiB**.", None) == "invented"
     # whole words: the typeface "Inter" is not inside "linter"

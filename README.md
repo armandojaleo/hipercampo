@@ -244,6 +244,32 @@ more turns, so tokens per run went up, most on questions memory cannot answer.
 Small N, facts written by us, one model; answers scored by whole-word match and a
 decline detector, raw answers in the JSON.
 
+**Does it reject the wrong candidates, or just never see them?** "0 invented" alone
+cannot tell. The demo now reads `claude -p`'s event stream and records whether a
+hipercampo tool (or the hook, replayed on a copy of the same database) actually put
+a memory in front of the model. On the 10 unanswerable questions, 3 repetitions,
+Haiku 4.5 (`--sets unknown --repeat 3`, 90 runs, $2.25):
+
+| arm | shown a wrong candidate | → invented | not shown one | → invented |
+|---|:---:|:---:|:---:|:---:|
+| no memory | — | — | 30 | 3 |
+| MCP only | 26 (21 flagged weak, 5 not) | **0** | 4 | 3 |
+| MCP + hook | 30 (27 flagged weak, 3 not) | **0** | 0 | — |
+
+**56 exposures to a wrong memory, 0 answers built on one.** Every invention left is
+the same question, "what is the maximum image upload size?", answered from Claude
+Code's own system prompt (its artifact upload limits), not from the project: a
+harness confound, kept and stated rather than quietly swapped out. In the MCP arm
+the model skipped the tool on that question because it thought it knew; in the hook
+arm the offered candidates told it the question was about this project, and it
+declined. **What this does not show:** these wrong candidates are plainly off-topic
+(Flutter for "who leads the mobile team?"); plausible-but-wrong ones are untested.
+And the weak flag barely separates right from wrong at this scale: replaying the
+hook on all 30 questions, it flags 17 of 20 *answerable* ones too, and its one
+unflagged "relevant memory" on an unanswerable question was wrong. The model is
+judging content, not the label. Tokens on these questions rose from 84k (no memory)
+to 120–122k per run: memory is consulted, then the files are searched anyway.
+
 ## Scale & latency (measured)
 
 | Corpus | Quality | p95 | Visited |

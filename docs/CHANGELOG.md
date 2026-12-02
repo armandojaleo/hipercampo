@@ -5,6 +5,20 @@ All notable changes to this project are documented here. Format loosely based on
 
 ## [Unreleased]
 
+### Measured — does the agent reject wrong memories, or never see them?
+- `scripts/agent_demo.py` now reads `claude -p`'s event stream and records, per
+  run, whether a hipercampo tool (or the hook, replayed on a copy of the database)
+  put a memory in front of the model, flagged weak or not. New `--sets`/`--repeat`.
+- Haiku 4.5, the 10 unanswerable questions × 3, three arms, 90 runs ($2.25):
+  **56 exposures to a wrong candidate, 0 answers built on one** (48 flagged weak,
+  8 not). Every remaining invention (3 without memory, 3 MCP-only) is one question,
+  "maximum image upload size", answered from Claude Code's own system prompt: a
+  harness confound, stated in the README. Limits: the wrong candidates were plainly
+  off-topic; plausible-but-wrong ones are untested. The hook's weak flag also lands
+  on 17 of 20 answerable questions, so the model judges content, not the label.
+- The answer scorer counted "The working directory doesn't contain any project
+  files yet" as an invention; fixed, test seen red first (1 verdict of 90 changed).
+
 ### Fixed — viewer (extension v0.9.24), found by adversarial tests
 - **Below ~340px the whole panel scrolled sideways**, with ordinary data: 37px at
   300px, about the usual width of VS Code's side bar. The search box kept its
