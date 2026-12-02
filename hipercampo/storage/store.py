@@ -346,7 +346,11 @@ class Store:
             "                 ELSE links.status END,"
             f"  weight = CASE WHEN {_RANK_NEW} > {_RANK_OLD} THEN excluded.weight"
             "                 WHEN links.status='rejected' THEN links.weight"
-            "                 ELSE links.weight + 0.3 * (1.0 - links.weight) END",
+            "                 ELSE links.weight + 0.3 * (1.0 - links.weight) END "
+            # (src,dst) is unique across EVERY context: without this, a pair
+            # another context already holds was rewritten from here, which
+            # broke "linked contexts are read, never written".
+            "WHERE links.namespace = excluded.namespace",
             (src, dst, w, self.namespace, type, status, time.time()),
         )
         self._commit()

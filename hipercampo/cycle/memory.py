@@ -351,8 +351,13 @@ class Hipercampo:
         # vectorized novelty scan (similarity against everything at once)
         sims_act = similarity_batch(hv, self.store.matrix(actives))
         best_id, best_sim = None, 0.0
-        if len(sims_act):
-            j = int(np.argmax(sims_act))
+        # Redundancy is judged against OWN memories only. Against a linked
+        # context it vetoed the write: this project kept nothing of its own
+        # and "reinforced" a row it may only read. Linking still sees all.
+        own_ns = self.store.namespace
+        own_pos = [i for i, r in enumerate(actives) if r["namespace"] == own_ns]
+        if own_pos:
+            j = own_pos[int(np.argmax(sims_act[own_pos]))]
             best_sim, best_id = float(sims_act[j]), actives[j]["id"]
 
         novelty = 1.0 - best_sim                      # is there already something similar?
@@ -1344,6 +1349,7 @@ class Hipercampo:
 
         # pairs (a,b) with a common neighbor x, not yet linked to each other
         bridges_by_pair: dict[frozenset, int] = {}
+        own_ids = {i for i, r in by_id.items() if r["namespace"] == self.store.namespace}
         for x, ns in neigh.items():
             for i in range(len(ns)):
                 for j in range(i + 1, len(ns)):
@@ -1351,7 +1357,10 @@ class Hipercampo:
                     if (frozenset((x, ns[i])) in derived
                             and frozenset((x, ns[j])) in derived):
                         continue                          # siblings, not a wedge
-                    if pair not in linked and pair not in bridges_by_pair:
+                    if (pair not in linked and pair not in bridges_by_pair
+                            and ns[i] in own_ids and ns[j] in own_ids):
+                        # Only between OWN memories: a proposal between a linked
+                        # context's memories is a write into that context.
                         bridges_by_pair[pair] = x
 
         diagnostic["open_wedges"] = len(bridges_by_pair)
