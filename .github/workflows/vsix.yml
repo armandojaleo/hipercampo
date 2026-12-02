@@ -19,16 +19,21 @@ on:
 permissions: {}
 
 jobs:
+  # Tests and packaging run with a READ-only token: npm ci, Playwright and vsce
+  # are third-party code and never hold write access to the repository.
   package:
     runs-on: ubuntu-latest
-    # Attaching an asset to a release needs write access to the contents.
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      sha256: ${{ steps.sum.outputs.sha256 }}
     defaults:
       run:
         working-directory: editor
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"  # Node 20 reached end of life in April 2026
@@ -53,27 +58,52 @@ jobs:
       - name: Package the .vsix
         run: npx --yes @vscode/vsce@3.9.2 package
 
+      - name: Record its sha256
+        id: sum
+        run: |
+          VSIX="hipercampo-viewer-${GITHUB_REF_NAME#viewer-v}.vsix"
+          test -s "$VSIX" || { echo "::error::$VSIX was not produced"; exit 1; }
+          SUM=$(sha256sum "$VSIX" | cut -d' ' -f1)
+          echo "sha256=$SUM" >> "$GITHUB_OUTPUT"
+          echo "::notice::$VSIX sha256 $SUM"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vsix
+          path: editor/hipercampo-viewer-*.vsix
+          if-no-files-found: error
+
+  # Holds contents: write and runs nothing but the gh CLI on the checked file.
+  release:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vsix
       - name: Attach it to the tag's GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          SHA256: ${{ needs.package.outputs.sha256 }}
         run: |
           VSIX="hipercampo-viewer-${GITHUB_REF_NAME#viewer-v}.vsix"
-          test -f "$VSIX" || { echo "::error::$VSIX was not produced"; exit 1; }
-          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --prerelease \
+          echo "$SHA256  $VSIX" | sha256sum -c - || { echo "::error::$VSIX is not the file that was tested"; exit 1; }
+          if ! gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --prerelease \
               --title "hipercampo viewer ${GITHUB_REF_NAME#viewer-v}" \
               --notes "VS Code viewer ${GITHUB_REF_NAME#viewer-v}. Install from the Marketplace (armandojaleo.hipercampo-viewer) or with: code --install-extension $VSIX"
           fi
-          gh release upload "$GITHUB_REF_NAME" "$VSIX" --clobber
+          gh release upload "$GITHUB_REF_NAME" "$VSIX" -R "$GITHUB_REPOSITORY" --clobber
           echo "::notice::$VSIX attached to release $GITHUB_REF_NAME"
 
   publish:
-    # Publishes the very .vsix that was tested and attached above, not a rebuild.
-    needs: package
+    # Publishes the very .vsix that was tested, checked by its sha256, not a rebuild.
+    needs: [package, release]
     runs-on: ubuntu-latest
     environment: marketplace
     permissions:
-      contents: read   # download the release asset
       id-token: write  # the OIDC token the Marketplace exchanges; no secret
     steps:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -81,13 +111,16 @@ jobs:
           node-version: "22"  # vsce 4 needs node >= 22
           package-manager-cache: false  # a release job never trusts a shared cache
 
-      - name: Fetch the attached .vsix
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vsix
+
+      - name: Verify it is the tested file
         env:
-          GH_TOKEN: ${{ github.token }}
+          SHA256: ${{ needs.package.outputs.sha256 }}
         run: |
           VSIX="hipercampo-viewer-${GITHUB_REF_NAME#viewer-v}.vsix"
-          gh release download "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" -p "$VSIX"
-          test -s "$VSIX" || { echo "::error::$VSIX is missing or empty"; exit 1; }
+          echo "$SHA256  $VSIX" | sha256sum -c - || { echo "::error::$VSIX is not the file that was tested"; exit 1; }
 
       - name: Publish to the Marketplace (trusted publishing, no token)
         # --skip-duplicate: re-running after a partial failure must not go red
