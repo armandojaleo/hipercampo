@@ -7,102 +7,130 @@
   <link rel="stylesheet" href="%STYLE%">
   <title>Hipercampo — memory</title>
 </head>
-<body>
+<body data-active-view="list">
   <header>
-    <div class="row search">
-      <input id="q" type="search" placeholder="Filter by text…" autocomplete="off">
-      <select id="mode" title="How to search">
-        <option value="text">text</option>
-        <option value="recall">recall (agent)</option>
-        <option value="recall-auto">recall auto</option>
-        <option value="recall-nav">recall nav</option>
-        <option value="muse">muse (eureka)</option>
-      </select>
+    <!-- Top bar: WHAT you are looking at (left) and the few actions on the memory
+         itself (right). Rare actions live in the ⋯ menu, with words, not glyphs. -->
+    <div class="topbar">
+      <div class="where">
+        <span id="scope" class="scope"></span>
+        <span id="count" class="count" title="Memories shown of the total"></span>
+      </div>
+      <div class="tools" role="toolbar" aria-label="Memory actions">
+        <button id="pause" class="icon-btn" type="button" title="Pause the memory" aria-label="Pause the memory" aria-pressed="false"></button>
+        <button id="refresh" class="icon-btn" type="button" title="Refresh" aria-label="Refresh"></button>
+        <button id="more-actions" class="icon-btn" type="button" title="More actions" aria-label="More actions" aria-haspopup="menu" aria-expanded="false"></button>
+      </div>
     </div>
-    <div id="optin-banner" class="banner hidden">
+    <div id="actions-menu" class="menu hidden" role="menu">
+      <button id="weave" type="button" role="menuitem"><span class="mi-icon"></span><span class="mi-text">Weave the neighbor graph</span><span class="mi-hint">Densifies the map</span></button>
+      <button id="choose-db" type="button" role="menuitem"><span class="mi-icon"></span><span class="mi-text">Change database…</span><span class="mi-hint">Open another .db file</span></button>
+      <div class="menu-sep" role="separator"></div>
+      <button id="issue" type="button" role="menuitem"><span class="mi-icon"></span><span class="mi-text">Report a problem…</span><span class="mi-hint">Opens GitHub</span></button>
+    </div>
+
+    <div id="optin-banner" class="banner hidden" role="status">
       <span id="optin-text"></span>
-      <button id="optin-enable" class="mini"></button>
+      <button id="optin-enable" type="button"></button>
     </div>
-    <div id="paused-banner" class="banner hidden">
-      ⏸ Memory <b>paused</b>: no new memories are written or reinforced (reading still works).
+    <div id="paused-banner" class="banner hidden" role="status">
+      Memory <b>paused</b>: no new memories are written or reinforced (reading still works).
     </div>
-    <div class="row meta">
-      <label class="ctl"><input type="checkbox" id="all"> <span id="all-label">all contexts</span></label>
-      <select id="kind" class="mini" title="Filter by type">
-        <option value="">all types</option>
-        <option value="episodic">episodic</option>
-        <option value="semantic">semantic</option>
-        <option value="atom">atom</option>
-        <option value="superseded">superseded</option>
-        <option value="dormant">dormant</option>
+
+    <div class="row search q-only">
+      <input id="q" type="search" placeholder="Filter by text…" autocomplete="off" spellcheck="false" aria-label="Search">
+      <select id="mode" title="How to search" aria-label="How to search">
+        <option value="text">Filter</option>
+        <option value="recall">Recall</option>
+        <option value="recall-auto">Recall · auto</option>
+        <option value="recall-nav">Recall · graph</option>
+        <option value="muse">Muse</option>
       </select>
-      <select id="sort" class="mini" title="Sort">
-        <option value="recent">recent</option>
-        <option value="importance">importance</option>
-        <option value="uses">uses</option>
-        <option value="strength">strength</option>
-      </select>
-      <span id="scope" class="scope"></span>
-      <span id="count" class="count"></span>
     </div>
-    <div id="chips" class="chips-row"></div>
+    <div id="mode-hint" class="mode-hint q-only hidden"></div>
+
+    <div class="row filters q-only">
+      <label class="field"><span id="kind-label">Type</span>
+        <select id="kind" title="Filter by type">
+          <option value="">all</option>
+          <option value="episodic">episodic</option>
+          <option value="semantic">semantic</option>
+          <option value="atom">atom</option>
+          <option value="superseded">superseded</option>
+          <option value="dormant">dormant</option>
+        </select>
+      </label>
+      <label class="field sort-only"><span id="sort-label">Sort</span>
+        <select id="sort" title="Sort">
+          <option value="recent">recent</option>
+          <option value="importance">importance</option>
+          <option value="uses">uses</option>
+          <option value="strength">strength</option>
+        </select>
+      </label>
+    </div>
+
+    <div id="ctx-row" class="ctx-row ctx-scope hidden" role="group" aria-label="Contexts">
+      <label class="chip all-chip" id="all-chip"><input type="checkbox" id="all"> <span id="all-label">all contexts</span></label>
+      <div id="chips" class="chips"></div>
+    </div>
   </header>
 
   <nav id="tabs">
-    <div class="tabstrip">
-      <button class="tab active" data-view="list">List</button>
-      <button class="tab" data-view="graph">Map</button>
-      <button class="tab" data-view="timeline">Timeline</button>
-      <button class="tab" data-view="axes">Axes</button>
-      <button class="tab" data-view="ideas">Ideas</button>
-      <button class="tab" data-view="facts">Facts</button>
-      <button class="tab" data-view="tokens">Tokens</button>
-      <button class="tab" data-view="log">Log</button>
-      <button class="tab" data-view="status">Status</button>
+    <div class="tabstrip" role="tablist" aria-label="Views">
+      <button class="tab active" type="button" role="tab" aria-selected="true" data-view="list">List</button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-view="graph">Map</button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-view="timeline">Timeline</button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-view="axes">Axes</button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-view="ideas">Ideas</button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-view="facts">Facts</button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-view="tokens">Tokens</button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-view="log">Log</button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-view="status">Status</button>
     </div>
-    <span class="tools" role="toolbar">
-      <button id="pause" title="Pause the memory ('don't remember' mode)">⏸</button>
-      <button id="weave" title="Weave the neighbor graph (densifies the map)">🕸</button>
-      <button id="refresh" title="Refresh">↻</button>
-      <button id="choose-db" title="Change database">📂</button>
-      <button id="issue" title="Report a problem (GitHub)">🐛</button>
-    </span>
+    <button id="tab-more" class="tab tab-more hidden" type="button" aria-haspopup="menu" aria-expanded="false">
+      <span id="tab-more-label">More</span><span class="caret" aria-hidden="true"></span>
+    </button>
+    <div id="tab-menu" class="menu hidden" role="menu"></div>
   </nav>
 
   <main>
-    <section id="view-list" class="view active"></section>
-    <section id="view-graph" class="view">
-      <canvas id="graph-canvas"></canvas>
+    <section id="view-list" class="view active" role="tabpanel"></section>
+    <section id="view-graph" class="view" role="tabpanel">
+      <canvas id="graph-canvas" aria-label="Memory map"></canvas>
       <div id="map-ctrl" class="map-ctrl">
-        <label class="ctl"><input type="checkbox" id="nbhd"> <span id="nbhd-label">neighborhood</span></label>
-        <select id="hops" class="mini" title="Hops">
+        <label class="ctl" id="nbhd-ctl"><input type="checkbox" id="nbhd"> <span id="nbhd-label">neighborhood</span></label>
+        <select id="hops" title="Hops">
           <option value="1">1 hop</option>
           <option value="2" selected>2 hops</option>
           <option value="3">3 hops</option>
         </select>
+        <span class="map-tools">
+          <button id="map-fit" class="icon-btn" type="button" title="Fit to view" aria-label="Fit to view"></button>
+          <button id="legend-toggle" class="icon-btn" type="button" title="Legend" aria-label="Legend" aria-pressed="false"></button>
+        </span>
       </div>
-      <div id="graph-legend" class="legend"></div>
+      <div id="graph-legend" class="legend hidden"></div>
       <div id="graph-detail" class="detail hidden"></div>
     </section>
-    <section id="view-timeline" class="view"></section>
-    <section id="view-axes" class="view">
-      <canvas id="axes-canvas"></canvas>
+    <section id="view-timeline" class="view" role="tabpanel"></section>
+    <section id="view-axes" class="view" role="tabpanel">
+      <canvas id="axes-canvas" aria-label="Importance by reliability"></canvas>
       <div id="axes-tip" class="tip hidden"></div>
     </section>
-    <section id="view-ideas" class="view"></section>
-    <section id="view-facts" class="view"></section>
-    <section id="view-tokens" class="view"></section>
-    <section id="view-log" class="view"></section>
-    <section id="view-status" class="view"></section>
+    <section id="view-ideas" class="view" role="tabpanel"></section>
+    <section id="view-facts" class="view" role="tabpanel"></section>
+    <section id="view-tokens" class="view" role="tabpanel"></section>
+    <section id="view-log" class="view" role="tabpanel"></section>
+    <section id="view-status" class="view" role="tabpanel"></section>
+    <div id="empty" class="empty hidden">
+      <p>Nothing to show.</p>
+      <p class="hint">Try clearing the search or turn on “all contexts”.</p>
+    </div>
+    <div id="error" class="error hidden" role="alert"></div>
   </main>
 
-  <div id="empty" class="empty hidden">
-    <p>Nothing to show.</p>
-    <p class="hint">Try clearing the search or turn on “all contexts”.</p>
-  </div>
-  <div id="error" class="error hidden"></div>
-
-  <footer id="activity-bar" class="hidden">
+  <footer id="activity-bar" class="hidden" aria-live="polite">
     <span id="activity-dot" class="dot"></span>
     <span id="activity-text"></span>
   </footer>

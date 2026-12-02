@@ -16,11 +16,11 @@
       ordUsos: "usos", ordFuerza: "fuerza",
       vecindario: "vecindario", vecindarioTit: "Mostrar solo el nodo elegido y sus vecinos a N saltos (más legible que todo el grafo)",
       saltos: (n) => `${n} salto${n > 1 ? "s" : ""}`, elegirNodo: "Elige un nodo para ver su vecindario",
-      optText: "texto", optRecall: "recall (agente)", optRecallAuto: "recall auto", optRecallNav: "recall nav", optMuse: "muse (eureka)",
+      optText: "Filtrar", optRecall: "Recall", optRecallAuto: "Recall · auto", optRecallNav: "Recall · grafo", optMuse: "Muse",
       pausar: "Pausar la memoria (modo 'no recordar')", reanudar: "Reanudar la memoria",
       refrescar: "Refrescar", cambiarBD: "Cambiar base de datos", todosContextos: "todos los contextos",
-      banner: "⏸ Memoria <b>en pausa</b>: no se graban recuerdos nuevos ni se refuerzan (leer sí funciona).",
-      optinOff: "⭘ hipercampo está <b>desactivado</b> en este proyecto. Aquí ni lee ni escribe.",
+      banner: "Memoria <b>en pausa</b>: no se graban recuerdos nuevos ni se refuerzan (leer sí funciona).",
+      optinOff: "hipercampo está <b>desactivado</b> en este proyecto. Aquí ni lee ni escribe.",
       optinOn: "Activar aquí",
       optinDisable: "Desactivar aquí",
       optinNotAdopted: "hipercampo está activo allí donde ya tiene memoria. Activar o "
@@ -36,20 +36,19 @@
       vacioHint: "Prueba a limpiar el buscador o activa «todos los contextos».",
       guion: "—", hoy: "hoy", dias: (n) => `hace ${n} d`, mes: (n) => `hace ${n} mes`,
       anos: (x) => `hace ${x} a`,
-      chipTitle: "Mostrar/ocultar este contexto",
       deTotal: (n, t) => `${n} de ${t}`,
       escribeConsulta: (m) => `Escribe una consulta y pulsa Enter para buscar con ${m}.`,
       noEncontro: "No encontró nada. En modo recall puede haberse abstenido (sabe decir «no tengo nada»); prueba muse para conexiones indirectas.",
       nadaMostrar: "Nada que mostrar. Prueba a limpiar el buscador o activa «todos los contextos».",
       mImp: "imp", mFiab: "fiab", mFuerza: "fuerza", mUsos: "usos", mVisto: "visto",
-      relevancia: "relevancia", flagsTitle: "latente/consolidado/reemplazado/pronto-latente",
+      relevancia: "relevancia",
       nodosVisitados: (n) => `${n} nodos visitados`,
       actMuse: "Conexiones (muse)", actWake: "Despertar", actMove: "Mover a otro contexto",
       actForget: "Olvidar (reversible)", actPurge: "Borrar del todo (irreversible)",
       leyAsociacion: "asociación", leyPuente: "puente onírico", leyAtomo: "átomo → fuente",
-      detMuse: "💡 conexiones", detWake: "☀️ despertar", detForget: "💤 olvidar",
-      detPurge: "🗑️ borrar",
-      tlLatente: "💤 latente", tlPronto: "⚠️ pronto latente",
+      detMuse: "Conexiones", detWake: "Despertar", detForget: "Olvidar", detMove: "Mover",
+      detPurge: "Borrar",
+      tlLatente: "latente", tlPronto: "pronto latente",
       axImportancia: "importancia →", axFiabilidad: "fiabilidad →",
       consultandoEstado: "Consultando estado…",
       hCLI: "CLI", hBD: "Base de datos", hMemoria: "Memoria", hMCP: "Servidor MCP",
@@ -67,7 +66,7 @@
       sEnMarcha: "en marcha", sMcpSi: (n) => `sí (${n})`, sMcpNo: "no (se arranca al usarse)",
       sDesde: (f) => `desde ${f}`,
       sActivo: "activo", sLogNo: "no (HIPERCAMPO_LOG=0)", sUltima: "última actividad",
-      estadoHint: "El estado se consulta al abrir esta pestaña. Pulsa ↻ para actualizarlo.",
+      estadoHint: "El estado se consulta al abrir esta pestaña.",
       calculandoFactura: "Calculando la factura…",
       tGastados: "tokens gastados", tAhorrados: "ahorrados por el presupuesto",
       tInyecciones: "inyecciones", tHoy: "hoy",
@@ -79,8 +78,8 @@
       tEstimacion: (m) => `Siempre es una <b>estimación</b> y lo dice: ${m}. El tokenizador de Claude no es público; solo su API es exacta.`,
       leyendoRegistro: "Leyendo el registro…",
       registroVacio: "El registro está vacío o desactivado (HIPERCAMPO_LOG=0).",
-      phRecall: "Escribe una consulta y pulsa Enter (recall, como el agente)…",
-      phMuse: "Escribe una semilla y pulsa Enter (muse: conexiones eureka)…",
+      phRecall: "Escribe una consulta…",
+      phMuse: "Escribe una semilla…",
       buscandoCon: (m) => `buscando con ${m}…`,
       tokRecall: (n) => `~${n} tok`,
       tokRecallTit: "Estimación de los tokens de este resultado (lo que cruzaría al agente por MCP). Siempre es aproximada.",
@@ -94,7 +93,7 @@
       reiniciarActualizar: "Sirve código VIEJO — reiniciar para actualizar",
       sMcpViejo: (v) => `⚠ código viejo (${v || "?"})`,
       sMcpViejoAviso: "Este servidor arrancó antes de la última actualización de "
-        + "hipercampo: sigue sirviendo el código anterior. Reinícialo (↻) para "
+        + "hipercampo: sigue sirviendo el código anterior. Pulsa «Reiniciar» para "
         + "que cargue lo nuevo; el cliente lo relanza al usarlo.",
       sMcpDesconocida: "(no legible en este sistema)",
       ideasCargando: "Buscando ideas (puentes entre recuerdos)…",
@@ -110,6 +109,45 @@
       actBuscandoIdeas: "buscando ideas nuevas…", actSonando: "soñando…",
       actIdeaEncontrada: "he encontrado una idea que te podría servir — ¿la miras?",
       actAhorrado: (n) => `has ahorrado ${n} tokens en el contexto…`,
+      // --- usabilidad: cada control dice qué es y para qué sirve -------------------
+      mas: "Más", masAcciones: "Más acciones", buscar: "Buscar",
+      tejerCorto: "Tejer el grafo de vecinos", tejerHint: "Densifica el mapa (puede tardar)",
+      cambiarBDCorto: "Cambiar base de datos…", cambiarBDHint: "Abrir otro fichero .db",
+      issueCorto: "Reportar un problema…", issueHint: "Abre GitHub",
+      tipo: "Tipo", orden: "Orden", tipoTodosCorto: "todos",
+      todos: "Todos", todosTit: "Ver los recuerdos de todos los contextos",
+      chipSolo: (ns) => `Ver solo «${ns}» (otro clic: volver a todos)`,
+      contextos: (n) => `${n} contextos`,
+      recuerdos: (n) => `${n} recuerdo${n === 1 ? "" : "s"}`,
+      deTotalTit: "Recuerdos que se ven, del total cargado",
+      modeHints: {
+        recall: "Busca por significado, como el agente (con su presupuesto). Pulsa Enter.",
+        "recall-auto": "Recall que decide solo si recorrer el grafo de vecinos o escanear. Pulsa Enter.",
+        "recall-nav": "Recall que parte del grafo de vecinos para encontrar candidatos. Pulsa Enter.",
+        muse: "Conexiones indirectas («eureka») a partir de una semilla. Pulsa Enter.",
+      },
+      optTextTit: "Filtra al instante por texto, contexto o tipo",
+      kindLbl: { episodic: "episódico", semantic: "semántico" },
+      fLatente: "latente", fLatenteTit: "Dormido: no aparece en recall hasta que se despierte",
+      fConsol: "consolidado", fConsolTit: "Resumen semántico creado al consolidar varios recuerdos",
+      fReempl: "reemplazado", fReemplTit: "Una verdad posterior lo sustituyó; se conserva como historia",
+      fPronto: "pronto latente", fProntoTit: "Débil y sin usar: si nadie lo recupera, se dormirá (estimación)",
+      mImpL: "importancia", mFiabL: "fiabilidad", mFuerzaL: "fuerza", mUsosL: "usos", mVistoL: "visto",
+      mImpTit: "Importancia (0–1): cuánto pesa al decidir qué recordar",
+      mFiabTit: "Fiabilidad (0–1): confianza en que sea cierto",
+      mFuerzaTit: "Fuerza (0–1): baja con el tiempo, sube cada vez que se usa",
+      mUsosTit: "Veces que se ha recuperado",
+      mVistoTit: "Último acceso",
+      scoreTit: "Puntuación de relevancia de esta búsqueda",
+      cerrar: "Cerrar",
+      encajar: "Encajar en la vista (o doble clic en el fondo)", leyenda: "Leyenda",
+      mapaAyuda: "Rueda: zoom · arrastrar: mover · doble clic: encajar · clic en un nodo: detalle",
+      saltosTit: "Distancia del vecindario (activa «vecindario» para usarla)",
+      ejesNota: "Arriba a la derecha: importante y fiable. Abajo a la derecha: importante pero dudoso, conviene revisarlo. El tamaño es la fuerza.",
+      reiniciar: "Reiniciar", cerrarSrv: "Cerrar",
+      bajar: "Bajar 50", subir: "Subir 50", resetTit: "Volver al presupuesto por defecto",
+      sinNada: "Aún no hay recuerdos aquí.",
+      sinNadaHint: "Se crean cuando el agente usa hc_remember, o con «hipercampo remember».",
     },
     en: {
       filtrar: "Filter by text…", comoBuscar: "How to search",
@@ -118,11 +156,11 @@
       ordUsos: "uses", ordFuerza: "strength",
       vecindario: "neighborhood", vecindarioTit: "Show only the chosen node and its neighbors N hops away (more legible than the whole graph)",
       saltos: (n) => `${n} hop${n > 1 ? "s" : ""}`, elegirNodo: "Pick a node to see its neighborhood",
-      optText: "text", optRecall: "recall (agent)", optRecallAuto: "recall auto", optRecallNav: "recall nav", optMuse: "muse (eureka)",
+      optText: "Filter", optRecall: "Recall", optRecallAuto: "Recall · auto", optRecallNav: "Recall · graph", optMuse: "Muse",
       pausar: "Pause the memory ('don't remember' mode)", reanudar: "Resume the memory",
       refrescar: "Refresh", cambiarBD: "Change database", todosContextos: "all contexts",
-      banner: "⏸ Memory <b>paused</b>: no new memories are written or reinforced (reading still works).",
-      optinOff: "⭘ hipercampo is <b>off</b> in this project. It neither reads nor writes here.",
+      banner: "Memory <b>paused</b>: no new memories are written or reinforced (reading still works).",
+      optinOff: "hipercampo is <b>off</b> in this project. It neither reads nor writes here.",
       optinOn: "Enable here",
       optinDisable: "Disable here",
       optinNotAdopted: "hipercampo is on everywhere it already has memory. Enabling or "
@@ -138,20 +176,19 @@
       vacioHint: "Try clearing the search or turn on “all contexts”.",
       guion: "—", hoy: "today", dias: (n) => `${n}d ago`, mes: (n) => `${n}mo ago`,
       anos: (x) => `${x}y ago`,
-      chipTitle: "Show/hide this context",
       deTotal: (n, t) => `${n} of ${t}`,
       escribeConsulta: (m) => `Type a query and press Enter to search with ${m}.`,
       noEncontro: "Nothing found. In recall mode it may have abstained (it can say “I have nothing”); try muse for indirect connections.",
       nadaMostrar: "Nothing to show. Try clearing the search or turn on “all contexts”.",
       mImp: "imp", mFiab: "conf", mFuerza: "strength", mUsos: "uses", mVisto: "seen",
-      relevancia: "relevance", flagsTitle: "dormant/consolidated/superseded/soon-dormant",
+      relevancia: "relevance",
       nodosVisitados: (n) => `${n} nodes visited`,
       actMuse: "Connections (muse)", actWake: "Wake", actMove: "Move to another context",
       actForget: "Forget (reversible)", actPurge: "Delete for good (irreversible)",
       leyAsociacion: "association", leyPuente: "dream bridge", leyAtomo: "atom → source",
-      detMuse: "💡 connections", detWake: "☀️ wake", detForget: "💤 forget",
-      detPurge: "🗑️ delete",
-      tlLatente: "💤 dormant", tlPronto: "⚠️ soon dormant",
+      detMuse: "Connections", detWake: "Wake", detForget: "Forget", detMove: "Move",
+      detPurge: "Delete",
+      tlLatente: "dormant", tlPronto: "soon dormant",
       axImportancia: "importance →", axFiabilidad: "reliability →",
       consultandoEstado: "Checking status…",
       hCLI: "CLI", hBD: "Database", hMemoria: "Memory", hMCP: "MCP server",
@@ -169,7 +206,7 @@
       sEnMarcha: "running", sMcpSi: (n) => `yes (${n})`, sMcpNo: "no (starts on use)",
       sDesde: (f) => `since ${f}`,
       sActivo: "enabled", sLogNo: "no (HIPERCAMPO_LOG=0)", sUltima: "last activity",
-      estadoHint: "Status is fetched when you open this tab. Press ↻ to refresh it.",
+      estadoHint: "Status is fetched when you open this tab.",
       calculandoFactura: "Computing the bill…",
       tGastados: "tokens spent", tAhorrados: "saved by the budget",
       tInyecciones: "injections", tHoy: "today",
@@ -181,8 +218,8 @@
       tEstimacion: (m) => `Always an <b>estimate</b>, and it says so: ${m}. Claude's tokenizer isn't public; only its API is exact.`,
       leyendoRegistro: "Reading the log…",
       registroVacio: "The log is empty or disabled (HIPERCAMPO_LOG=0).",
-      phRecall: "Type a query and press Enter (recall, like the agent)…",
-      phMuse: "Type a seed and press Enter (muse: eureka connections)…",
+      phRecall: "Type a query…",
+      phMuse: "Type a seed…",
       buscandoCon: (m) => `searching with ${m}…`,
       tokRecall: (n) => `~${n} tok`,
       tokRecallTit: "Estimated tokens for this result (what would cross to the agent over MCP). Always approximate.",
@@ -196,7 +233,7 @@
       reiniciarActualizar: "Running OLD code — restart to update",
       sMcpViejo: (v) => `⚠ old code (${v || "?"})`,
       sMcpViejoAviso: "This server started before hipercampo's last update: it's still "
-        + "serving the old code. Restart it (↻) to load the new one; the client "
+        + "serving the old code. Press “Restart” to load the new one; the client "
         + "relaunches it on use.",
       sMcpDesconocida: "(not readable on this system)",
       ideasCargando: "Looking for ideas (bridges between memories)…",
@@ -212,9 +249,82 @@
       actBuscandoIdeas: "looking for new ideas…", actSonando: "dreaming…",
       actIdeaEncontrada: "found an idea that might help you — take a look?",
       actAhorrado: (n) => `saved ${n} tokens off the context…`,
+      // --- usability: every control says what it is and what it is for -----------
+      mas: "More", masAcciones: "More actions", buscar: "Search",
+      tejerCorto: "Weave the neighbor graph", tejerHint: "Densifies the map (may take a while)",
+      cambiarBDCorto: "Change database…", cambiarBDHint: "Open another .db file",
+      issueCorto: "Report a problem…", issueHint: "Opens GitHub",
+      tipo: "Type", orden: "Sort", tipoTodosCorto: "all",
+      todos: "All", todosTit: "Show memories from every context",
+      chipSolo: (ns) => `Show only “${ns}” (click again: back to all)`,
+      contextos: (n) => `${n} contexts`,
+      recuerdos: (n) => `${n} memor${n === 1 ? "y" : "ies"}`,
+      deTotalTit: "Memories shown, of the total loaded",
+      modeHints: {
+        recall: "Searches by meaning, like the agent does (with its budget). Press Enter.",
+        "recall-auto": "Recall that decides on its own whether to walk the neighbor graph or scan. Press Enter.",
+        "recall-nav": "Recall that starts from the neighbor graph to find candidates. Press Enter.",
+        muse: "Indirect (“eureka”) connections from a seed. Press Enter.",
+      },
+      optTextTit: "Filters instantly by text, context or type",
+      kindLbl: { episodic: "episodic", semantic: "semantic" },
+      fLatente: "dormant", fLatenteTit: "Asleep: left out of recall until woken",
+      fConsol: "consolidated", fConsolTit: "Semantic summary created by consolidating several memories",
+      fReempl: "superseded", fReemplTit: "A later truth replaced it; kept as history",
+      fPronto: "soon dormant", fProntoTit: "Weak and unused: unless recalled, it will fall asleep (estimate)",
+      mImpL: "importance", mFiabL: "confidence", mFuerzaL: "strength", mUsosL: "uses", mVistoL: "seen",
+      mImpTit: "Importance (0–1): how much it weighs when deciding what to recall",
+      mFiabTit: "Confidence (0–1): how sure we are it's true",
+      mFuerzaTit: "Strength (0–1): fades with time, grows each time it's used",
+      mUsosTit: "Times it has been recalled",
+      mVistoTit: "Last access",
+      scoreTit: "Relevance score for this search",
+      cerrar: "Close",
+      encajar: "Fit to view (or double-click the background)", leyenda: "Legend",
+      mapaAyuda: "Wheel: zoom · drag: pan · double-click: fit · click a node: details",
+      saltosTit: "Neighborhood distance (turn on “neighborhood” to use it)",
+      ejesNota: "Top right: important and reliable. Bottom right: important but doubtful, worth reviewing. Size is strength.",
+      reiniciar: "Restart", cerrarSrv: "Close",
+      bajar: "Lower by 50", subir: "Raise by 50", resetTit: "Back to the default budget",
+      sinNada: "No memories here yet.",
+      sinNadaHint: "They're created when the agent uses hc_remember, or with “hipercampo remember”.",
     },
   };
   const L = DICT[lang];
+
+  // --- icons ------------------------------------------------------------------
+  // Hand-drawn 16px line icons in the spirit of VS Code's codicons. They replace the
+  // emoji the panel used to use (💡📁💤🗑️🕸🐛): emoji render differently on every
+  // OS — 🕸 came out as a pentagon on Windows — ignore the theme's colors and say
+  // nothing to a screen reader. These follow currentColor, so they take the theme.
+  const P = (d) => `<path d="${d}"/>`;
+  const ICONS = {
+    pause: P("M5.5 3.5v9M10.5 3.5v9"),
+    play: P("M5 3.2v9.6L12.5 8z"),
+    refresh: P("M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.5h-2.5"),
+    more: '<circle cx="3.5" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="12.5" cy="8" r="1"/>',
+    weave: '<circle cx="4" cy="4" r="1.6"/><circle cx="12" cy="5" r="1.6"/><circle cx="7" cy="12" r="1.6"/>'
+      + P("M5.5 4.3l4.9.5M4.7 5.4l1.6 5.1M10.9 6.2l-2.8 4.6"),
+    database: '<ellipse cx="8" cy="3.8" rx="5" ry="1.8"/>' + P("M3 3.8v8.4c0 1 2.2 1.8 5 1.8s5-.8 5-1.8V3.8M3 8c0 1 2.2 1.8 5 1.8s5-.8 5-1.8"),
+    bug: P("M5.5 6.5a2.5 2.5 0 0 1 5 0v3a2.5 2.5 0 0 1-5 0zM8 7v5M2.5 8h3M10.5 8h3M3 5l2.5 1.5M13 5l-2.5 1.5M3 12l2.5-1.5M13 12l-2.5-1.5M6.5 4L5.5 2.5M9.5 4l1-1.5"),
+    bulb: P("M6 12.5h4M6.5 14.5h3M8 1.5a4.5 4.5 0 0 0-2.6 8.2c.4.3.6.7.6 1.1v.7h4v-.7c0-.4.2-.8.6-1.1A4.5 4.5 0 0 0 8 1.5z"),
+    move: P("M1.5 4.5v8h13v-7H8L6.5 3.5h-5zM6 9h5M9 7l2 2-2 2"),
+    moon: P("M13 9.5A5.5 5.5 0 1 1 6.5 3a4.5 4.5 0 0 0 6.5 6.5z"),
+    sun: '<circle cx="8" cy="8" r="2.6"/>' + P("M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"),
+    trash: P("M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v5M9.2 6.5v5"),
+    fit: P("M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"),
+    info: '<circle cx="8" cy="8" r="6.2"/>' + P("M8 7.2v4M8 4.6v.4"),
+    close: P("M3.5 3.5l9 9M12.5 3.5l-9 9"),
+    save: P("M2.5 2.5h9l2 2v9h-11zM5 2.5v3.5h5V2.5M5 13.5V9.5h6v4"),
+    file: P("M3.5 1.5h6l3 3v10h-9zM9.5 1.5v3h3M5.5 8h5M5.5 10.5h5"),
+    restart: P("M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v2.5H5"),
+  };
+  const icon = (name) => `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" `
+    + `stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" `
+    + `aria-hidden="true">${ICONS[name] || ""}</svg>`;
+  // Dot icons are drawn with circles: fill them so three dots read as "more".
+  const iconFilled = (name) => icon(name).replace('fill="none"', 'fill="currentColor"');
+  const own = (obj, k) => Object.prototype.hasOwnProperty.call(obj, k);
 
   // --- state ----------------------------------------------------------------
   let MEM = [];          // Memory nodes from the latest fetch.
@@ -245,18 +355,50 @@
     for (const ch of String(ns || "")) h = (h * 31 + ch.charCodeAt(0)) % 360;
     return h;
   }
-  const nsColor = (ns) => `hsl(${hue(ns)} 60% 55%)`;
+  // --- theme kind -------------------------------------------------------------
+  // Colors the panel computes itself (one hue per context, the map's states, the log)
+  // were tuned for a dark background: on a light theme a 55%-lightness yellow context
+  // name is unreadable. VS Code tags <body> with the theme kind; when it is absent
+  // (the standalone preview) the background's luminance decides.
+  let THEME = null;   // "light" | "dark" | "hc-dark" | "hc-light"
+  function themeKind() {
+    if (THEME) return THEME;
+    const c = document.body.classList;
+    if (c.contains("vscode-high-contrast-light")) THEME = "hc-light";
+    else if (c.contains("vscode-high-contrast")) THEME = "hc-dark";
+    else if (c.contains("vscode-light")) THEME = "light";
+    else if (c.contains("vscode-dark")) THEME = "dark";
+    else {
+      const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(getComputedStyle(document.body).backgroundColor || "");
+      const lum = m ? (0.2126 * m[1] + 0.7152 * m[2] + 0.0722 * m[3]) / 255 : 0;
+      THEME = lum > 0.5 ? "light" : "dark";
+    }
+    return THEME;
+  }
+  const isLight = () => themeKind() === "light" || themeKind() === "hc-light";
+  // Darker, more saturated on light backgrounds so text in that color stays readable.
+  const nsColor = (ns) => isLight() ? `hsl(${hue(ns)} 70% 36%)` : `hsl(${hue(ns)} 60% 58%)`;
 
   // Color by the memory's COGNITIVE STATE (the differentiator: Obsidian colors by
   // folder; here color tells the memory's LIFE). Priority: dormant/superseded overrides
   // kind; an atom (document fragment) is green, matching its edge.
-  const STATE_COLORS = {
+  const STATE_COLORS_DARK = {
     episodic: "#5cc8e8",     // Cyan: hippocampus, fresh.
     semantic: "#d9a648",     // Gold: cortex, consolidated knowledge.
     atom: "#78be8c",         // Green: fragment → source, matching the atom edge.
     superseded: "#c98a8a",   // Muted red: closed truth.
     dormant: "#7a7f8a",      // Gray: dormant.
   };
+  // Same hues, darkened until they hold contrast on white.
+  const STATE_COLORS_LIGHT = {
+    episodic: "#1683a8", semantic: "#a8740c", atom: "#2f8a4c",
+    superseded: "#b04a4a", dormant: "#8a8f99",
+  };
+  let STATE_COLORS = STATE_COLORS_DARK;
+  function applyThemeColors() {
+    THEME = null;
+    STATE_COLORS = isLight() ? STATE_COLORS_LIGHT : STATE_COLORS_DARK;
+  }
   const STATE_LABELS = {
     es: { episodic: "episódico", semantic: "semántico", atom: "átomo",
       superseded: "reemplazado", dormant: "latente" },
@@ -338,39 +480,55 @@
   }
 
   // --- static labels, applied in the selected language at startup -----------
+  const labelled = (el, text) => { if (el) { el.title = text; el.setAttribute("aria-label", text); } };
+  function menuItem(el, iconName, text, hint) {
+    if (!el) return;
+    el.querySelector(".mi-icon").innerHTML = icon(iconName);
+    el.querySelector(".mi-text").textContent = text;
+    el.querySelector(".mi-hint").textContent = hint;
+  }
   function applyLanguage() {
     $("q").placeholder = L.filtrar;
-    $("mode").title = L.comoBuscar;
+    labelled($("q"), L.buscar);
+    labelled($("mode"), L.comoBuscar);
     const opts = $("mode").options;
-    opts[0].textContent = L.optText;
-    opts[1].textContent = L.optRecall;
-    opts[2].textContent = L.optRecallAuto;
-    opts[3].textContent = L.optRecallNav;
-    opts[4].textContent = L.optMuse;
+    opts[0].textContent = L.optText; opts[0].title = L.optTextTit;
+    opts[1].textContent = L.optRecall; opts[1].title = L.modeHints.recall;
+    opts[2].textContent = L.optRecallAuto; opts[2].title = L.modeHints["recall-auto"];
+    opts[3].textContent = L.optRecallNav; opts[3].title = L.modeHints["recall-nav"];
+    opts[4].textContent = L.optMuse; opts[4].title = L.modeHints.muse;
     const ksel = $("kind");
     if (ksel) {
       ksel.title = L.filtrarTipo;
+      $("kind-label").textContent = L.tipo;
       const klbl = STATE_LABELS[lang];
-      ksel.options[0].textContent = L.tipoTodos;
-      for (const o of ksel.options) if (o.value && klbl[o.value]) o.textContent = klbl[o.value];
+      ksel.options[0].textContent = L.tipoTodosCorto;
+      for (const o of ksel.options) if (o.value && own(klbl, o.value)) o.textContent = klbl[o.value];
     }
     const ssel = $("sort");
     if (ssel) {
       ssel.title = L.ordenar;
+      $("sort-label").textContent = L.orden;
       const st = { recent: L.ordReciente, importance: L.ordImp, uses: L.ordUsos, strength: L.ordFuerza };
       for (const o of ssel.options) if (st[o.value]) o.textContent = st[o.value];
     }
     const nl = $("nbhd-label"); if (nl) nl.textContent = L.vecindario;
-    const nb = $("nbhd"); if (nb) nb.parentElement.title = L.vecindarioTit;
+    const nb = $("nbhd-ctl"); if (nb) nb.title = L.vecindarioTit;
     const hp = $("hops");
-    if (hp) for (const o of hp.options) o.textContent = L.saltos(Number(o.value));
-    $("refresh").title = L.refrescar;
-    $("choose-db").title = L.cambiarBD;
-    $("weave").title = L.tejer;
-    $("issue").title = L.issueTitle;
+    if (hp) { hp.title = L.saltosTit; for (const o of hp.options) o.textContent = L.saltos(Number(o.value)); }
+    labelled($("map-fit"), L.encajar); $("map-fit").innerHTML = icon("fit");
+    labelled($("legend-toggle"), L.leyenda); $("legend-toggle").innerHTML = icon("info");
+    labelled($("refresh"), L.refrescar); $("refresh").innerHTML = icon("refresh");
+    labelled($("more-actions"), L.masAcciones); $("more-actions").innerHTML = iconFilled("more");
+    menuItem($("weave"), "weave", L.tejerCorto, L.tejerHint);
+    menuItem($("choose-db"), "database", L.cambiarBDCorto, L.cambiarBDHint);
+    menuItem($("issue"), "bug", L.issueCorto, L.issueHint);
     $("paused-banner").innerHTML = L.banner;
-    $("all-label").textContent = L.todosContextos;
-    document.querySelectorAll(".tab").forEach((t) => {
+    $("all-label").textContent = L.todos;
+    $("all-chip").title = L.todosTit;
+    $("count").title = L.deTotalTit;
+    $("tab-more-label").textContent = L.mas;
+    document.querySelectorAll(".tab[data-view]").forEach((t) => {
       const k = t.dataset.view;
       if (L.tabs[k]) t.textContent = L.tabs[k];
     });
@@ -384,15 +542,23 @@
   function renderChips() {
     const cont = $("chips");
     const todos = [...new Set(MEM.map((m) => m.namespace))].sort();
+    // With one context there is nothing to choose: the row (and "All") would be noise.
+    $("ctx-row").classList.toggle("hidden", todos.length <= 1);
     if (todos.length <= 1) { cont.innerHTML = ""; return; }
     cont.innerHTML = "";
     for (const ns of todos) {
-      const on = !ACTIVE || ACTIVE.has(ns);
-      const el = document.createElement("span");
+      // Highlighted only when it is a deliberate choice: with "All" on, every chip
+      // lit up said nothing, and the click (which isolates) looked like a toggle-off.
+      const on = !!ACTIVE && ACTIVE.has(ns);
+      const el = document.createElement("button");
+      el.type = "button";
       el.className = "chip" + (on ? " on" : "");
+      el.setAttribute("aria-pressed", String(on));
       el.style.setProperty("--chip", nsColor(ns));
-      el.textContent = ns;
-      el.title = L.chipTitle;
+      const sw = document.createElement("span"); sw.className = "sw";
+      const lb = document.createElement("span"); lb.className = "lbl"; lb.textContent = ns;
+      el.append(sw, lb);
+      el.title = L.chipSolo(ns);
       el.onclick = () => {
         // Click to show ONLY this context; click it again when isolated to show all.
         const soloEste = ACTIVE && ACTIVE.size === 1 && ACTIVE.has(ns);
@@ -411,32 +577,48 @@
   }
 
   // --- header / counter -----------------------------------------------------
+  // What is on screen, in words. The host sends a fixed "all contexts" string as
+  // SCOPE, which is what the panel used to print — even after it had opened filtered
+  // to this project's context. The truth is in ACTIVE, so the label is built from it.
+  function scopeLabel() {
+    if (!ACTIVE) return SCOPE || L.todosContextos;
+    const names = [...ACTIVE];
+    return names.length === 1 ? names[0] : L.contextos(names.length);
+  }
   function renderHeader(n) {
     const total = (HITS !== null ? HITS : MEM).length;
     const sc = $("scope");
+    sc.textContent = "";
+    const where = document.createElement("span");
+    where.className = ACTIVE ? "scope-ns" : "";
+    where.textContent = scopeLabel();
+    sc.appendChild(where);
+    sc.title = scopeLabel();
     if (HITS !== null) {
       // Cost of the payload that would cross to the agent over MCP. An honest estimate
       // (~4 chars/token), labeled approximate because Claude's exact tokenizer is private.
       const tok = Math.max(0, Math.round(JSON.stringify(HITS).length / 4));
-      sc.textContent = `${$("mode").value} · ${SCOPE}`;
-      sc.title = "";
+      const sel = $("mode").selectedOptions[0];
+      sc.appendChild(document.createTextNode(" · " + (sel ? sel.textContent : $("mode").value)));
       const tk = document.createElement("span");
       tk.className = "toktag"; tk.textContent = " · " + L.tokRecall(tok); tk.title = L.tokRecallTit;
       sc.appendChild(tk);
-    } else {
-      sc.textContent = SCOPE; sc.title = "";
     }
-    $("count").textContent = n === total ? `${total}` : L.deTotal(n, total);
+    $("count").textContent = n === total ? L.recuerdos(total) : L.deTotal(n, total);
   }
 
   // --- repaint the active view ---------------------------------------------
+  // [headline, hint]. The panel used to print the hint twice: once inside the
+  // headline ("Nothing to show. Try clearing…") and again in the static second line.
   function emptyMessage() {
     const m = $("mode").value;
-    if (m !== "text" && HITS === null)
-      return L.escribeConsulta(m);
-    if (HITS !== null)
-      return L.noEncontro;
-    return L.nadaMostrar;
+    if (m !== "text" && HITS === null) {
+      const sel = $("mode").selectedOptions[0];
+      return [L.escribeConsulta(sel ? sel.textContent : m), ""];
+    }
+    if (HITS !== null) return [L.vacio, L.noEncontro];
+    if (!MEM.length) return [L.sinNada, L.sinNadaHint];
+    return [L.vacio, L.vacioHint];
   }
 
   // Facts and Ideas arrive from every context (--all-namespaces) and follow the same
@@ -453,7 +635,12 @@
     if (VIEW === "list") items = listMemories(items);
     const vacio = items.length === 0;
     $("empty").classList.toggle("hidden", !vacio);
-    if (vacio) $("empty").querySelector("p").textContent = emptyMessage();
+    if (vacio) {
+      const [head, hint] = emptyMessage();
+      const ps = $("empty").querySelectorAll("p");
+      ps[0].textContent = head; ps[1].textContent = hint;
+      ps[1].classList.toggle("hidden", !hint);
+    }
     $("error").classList.add("hidden");
     renderHeader(items.length);
     if (VIEW === "list") renderList(items);
@@ -466,45 +653,58 @@
   // ==========================================================================
   // LIST
   // ==========================================================================
-  function metric(label, v) {
-    if (v == null) return "";
-    const pct = Math.max(0, Math.min(1, v));
-    return `<span>${label} <b>${v.toFixed(2)}</b><span class="bar" style="--v:${pct}"></span></span>`;
+  // A metric cell: the FULL word on top, the value below, the meaning in the title.
+  // "imp 0.90 · fiab 0.95" told nobody what they were looking at.
+  function metric(label, tip, v) {
+    if (typeof v !== "number" || !isFinite(v)) return "";
+    const pct = Math.max(0, Math.min(1, v)) * 100;
+    return `<div class="metric" title="${esc(tip)}"><span class="ml">${label}</span>`
+      + `<span class="mv">${v.toFixed(2)}</span><span class="bar"><i style="width:${pct.toFixed(0)}%"></i></span></div>`;
   }
+  const metricText = (label, tip, v) =>
+    `<div class="metric" title="${esc(tip)}"><span class="ml">${label}</span><span class="mv">${v}</span></div>`;
+
+  // Kind in the reader's language. Own keys only: a kind named "constructor" would
+  // otherwise print Object's constructor function.
+  const kindLabel = (k) => (own(L.kindLbl, k) ? L.kindLbl[k] : String(k || "?"));
+  const flagBadge = (text, tip, warn) =>
+    `<span class="badge flag${warn ? " warn" : ""}" title="${esc(tip)}">${text}</span>`;
+  const actBtn = (act, ico, tip, extra) =>
+    `<button type="button" class="icon-btn${extra ? " " + extra : ""}" data-act="${act}" `
+    + `title="${esc(tip)}" aria-label="${esc(tip)}">${icon(ico)}</button>`;
 
   function card(m) {
     const el = document.createElement("div");
     el.className = "card" + (m.dormant ? " dormant" : "") + (m.superseded ? " superseded" : "");
     el.style.setProperty("--accent", nsColor(m.namespace));
-    const flags = [m.dormant ? "💤" : "", m.consolidated ? "📦" : "",
-      m.superseded ? "↩" : "", soonDormant(m) ? "⚠️" : ""].join("");
-    const ns = m.namespace ? `<span class="ns" style="color:${nsColor(m.namespace)}">⟨${esc(m.namespace)}⟩</span>` : "";
+    const flags = (m.dormant ? flagBadge(L.fLatente, L.fLatenteTit) : "")
+      + (m.consolidated ? flagBadge(L.fConsol, L.fConsolTit) : "")
+      + (m.superseded ? flagBadge(L.fReempl, L.fReemplTit) : "")
+      + (soonDormant(m) ? flagBadge(L.fPronto, L.fProntoTit, true) : "");
+    const ns = m.namespace ? `<span class="ns" style="color:${nsColor(m.namespace)}" title="${esc(m.namespace)}">${esc(m.namespace)}</span>` : "";
     const comp = m.score_components || {};
     const compTitle = Object.keys(comp).length
-      ? Object.entries(comp).map(([k, v]) => `${k}: ${(+v).toFixed(2)}`).join(" · ")
-      : L.relevancia;
+      ? L.scoreTit + " — " + Object.entries(comp).map(([k, v]) => `${k}: ${(+v).toFixed(2)}`).join(" · ")
+      : L.scoreTit;
     const score = (m.score != null)
-      ? `<span class="badge" title="${esc(compTitle)}">score ${(+m.score).toFixed(2)}</span>` : "";
+      ? `<span class="badge" title="${esc(compTitle)}">${L.relevancia} ${(+m.score).toFixed(2)}</span>` : "";
     const route = (m.recall_mode && Number.isInteger(m.visited))
       ? `<span class="badge" title="${esc(L.nodosVisitados(m.visited))}">`
         + `${esc(m.recall_mode)} · ${m.visited}</span>`
       : "";
-    const metrics = [metric(L.mImp, m.importance), metric(L.mFiab, m.confidence),
-      metric(L.mFuerza, m.strength),
-      (m.access_count != null ? `<span>${L.mUsos} <b>${m.access_count}</b></span>` : ""),
-      (m.last_access != null ? `<span>${L.mVisto} <b>${fecha(m.last_access)}</b></span>` : "")]
+    const metrics = [metric(L.mImpL, L.mImpTit, m.importance), metric(L.mFiabL, L.mFiabTit, m.confidence),
+      metric(L.mFuerzaL, L.mFuerzaTit, m.strength),
+      (m.access_count != null ? metricText(L.mUsosL, L.mUsosTit, esc(m.access_count)) : ""),
+      (m.last_access != null ? metricText(L.mVistoL, L.mVistoTit, fecha(m.last_access)) : "")]
       .filter(Boolean).join("");
     el.innerHTML =
       `<div class="head"><span class="id">#${m.id}</span>`
-      + `<span class="badge">${esc(m.kind || "?")}</span>${ns}${score}${route}`
-      + `<span class="flags" title="${L.flagsTitle}">${flags}</span>`
+      + `<span class="badge">${esc(kindLabel(m.kind))}</span>${ns}${flags}${score}${route}`
       + `<span class="actions">`
-      + `<button data-act="muse" title="${L.actMuse}">💡</button>`
-      + `<button data-act="move" title="${L.actMove}">📁</button>`
-      + (m.dormant
-          ? `<button data-act="wake" title="${L.actWake}">☀️</button>`
-          : `<button data-act="forget" title="${L.actForget}">💤</button>`)
-      + `<button data-act="purge" title="${L.actPurge}">🗑️</button>`
+      + actBtn("muse", "bulb", L.actMuse)
+      + actBtn("move", "move", L.actMove)
+      + (m.dormant ? actBtn("wake", "sun", L.actWake) : actBtn("forget", "moon", L.actForget))
+      + actBtn("purge", "trash", L.actPurge, "danger")
       + `</span></div>`
       + `<div class="text">${esc(m.text || "")}</div>`
       + (metrics ? `<div class="metrics">${metrics}</div>` : "");
@@ -657,7 +857,17 @@
       `<div class="k"><span class="dot" style="background:${STATE_COLORS[k]}"></span>${esc(lbl[k])}</div>`).join("")
       + `<div class="k"><span class="ln" style="border-color:var(--vscode-foreground);opacity:.5"></span>${L.leyAsociacion}</div>`
       + `<div class="k"><span class="ln" style="border-color:var(--vscode-textLink-foreground);border-top-style:dashed"></span>${L.leyPuente}</div>`
-      + `<div class="k"><span class="ln" style="border-color:${STATE_COLORS.atom}"></span>${L.leyAtomo}</div>`;
+      + `<div class="k"><span class="ln" style="border-color:${STATE_COLORS.atom}"></span>${L.leyAtomo}</div>`
+      + `<div class="lh">${L.mapaAyuda}</div>`;
+  }
+
+  // The legend is a toggle: open by default where there is room for it, closed in the
+  // side bar, where it used to sit on top of a third of the nodes.
+  let LEGEND_OPEN = null;   // null: not decided by the user yet.
+  function syncLegend() {
+    const open = LEGEND_OPEN === null ? window.innerWidth >= 560 : LEGEND_OPEN;
+    $("graph-legend").classList.toggle("hidden", !open);
+    $("legend-toggle").setAttribute("aria-pressed", String(open));
   }
 
   function resizeCanvas(c) {
@@ -758,8 +968,9 @@
       const atomo = e.type === "atom"; // Atom → source text: draw clearly.
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
       ctx.strokeStyle = puente ? getVar("--vscode-textLink-foreground")
-        : atomo ? "rgba(120,190,140,.6)"
-          : (knn ? "rgba(140,140,140,.13)" : "rgba(140,140,140,.45)");
+        : atomo ? (isLight() ? "rgba(47,138,76,.7)" : "rgba(120,190,140,.6)")
+          : (knn ? (isLight() ? "rgba(90,90,90,.16)" : "rgba(140,140,140,.13)")
+            : (isLight() ? "rgba(90,90,90,.45)" : "rgba(140,140,140,.45)"));
       ctx.lineWidth = puente ? 1.2 : atomo ? 1.5 : (knn ? 0.5 : Math.min(2.5, 0.5 + (e.weight || 0.5) * 1.5));
       if (puente) ctx.setLineDash([4, 4]); else ctx.setLineDash([]);
       const resaltar = foco && (e.src === foco || e.dst === foco);
@@ -779,7 +990,9 @@
       const col = STATE_COLORS[estadoNodo(n.m, G.atomSet)];
       ctx.globalAlpha = atenua ? 0.18 : 1;
       ctx.shadowColor = col;
-      ctx.shadowBlur = (enFoco ? 16 : 7) * Math.max(0.6, Math.min(1.4, G.scale));
+      // A glow reads as light on dark; on white it only smudges the node.
+      ctx.shadowBlur = isLight() ? (enFoco ? 6 : 0)
+        : (enFoco ? 16 : 7) * Math.max(0.6, Math.min(1.4, G.scale));
       ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
       ctx.fillStyle = col;
       ctx.fill();
@@ -890,15 +1103,24 @@
   function renderDetail(m) {
     const d = $("graph-detail");
     d.classList.remove("hidden");
+    // Labelled buttons here (there is room): icon + word, the destructive one last.
+    const b = (act, ico, text, tip, extra) =>
+      `<button type="button" class="secondary${extra ? " " + extra : ""}" data-act="${act}" title="${esc(tip)}">${icon(ico)}${text}</button>`;
     d.innerHTML = `<div class="head"><span class="id">#${m.id}</span>`
-      + `<span class="badge">${esc(m.kind)}</span>`
-      + `<span class="ns" style="color:${nsColor(m.namespace)}">⟨${esc(m.namespace)}⟩</span></div>`
+      + `<span class="badge">${esc(kindLabel(m.kind))}</span>`
+      + `<span class="ns" style="color:${nsColor(m.namespace)}">${esc(m.namespace)}</span>`
+      + `<button type="button" class="icon-btn close" data-close="1" title="${L.cerrar}" aria-label="${L.cerrar}">${icon("close")}</button></div>`
       + `<div class="text">${esc(m.text)}</div>`
-      + `<div class="actions">`
-      + `<button data-act="muse">${L.detMuse}</button>`
-      + (m.dormant ? `<button data-act="wake">${L.detWake}</button>` : `<button data-act="forget">${L.detForget}</button>`)
-      + `<button data-act="purge">${L.detPurge}</button></div>`;
-    d.querySelectorAll("button[data-act]").forEach((b) => b.onclick = () => accion(b.dataset.act, m));
+      + `<div class="row-actions">`
+      + b("muse", "bulb", L.detMuse, L.actMuse)
+      + b("move", "move", L.detMove, L.actMove)
+      + (m.dormant ? b("wake", "sun", L.detWake, L.actWake) : b("forget", "moon", L.detForget, L.actForget))
+      + b("purge", "trash", L.detPurge, L.actPurge, "danger") + `</div>`;
+    d.querySelectorAll("button[data-act]").forEach((x) => x.onclick = () => accion(x.dataset.act, m));
+    d.querySelector("[data-close]").onclick = () => {
+      d.classList.add("hidden");
+      if (G) { G.sel = null; drawGraph(); }
+    };
   }
 
   // ==========================================================================
@@ -910,12 +1132,13 @@
     c.innerHTML = orden.map((m) => {
       const s = Math.max(0, Math.min(1, m.strength || 0));
       const col = nsColor(m.namespace);
-      const flag = m.dormant ? L.tlLatente : (soonDormant(m) ? L.tlPronto : "");
+      const flag = m.dormant ? `<span class="tl-flag" title="${esc(L.fLatenteTit)}">${L.tlLatente}</span>`
+        : (soonDormant(m) ? `<span class="tl-flag warn" title="${esc(L.fProntoTit)}">${L.tlPronto}</span>` : "");
       return `<div class="tl">`
-        + `<span class="tl-date">${fecha(m.last_access)}</span>`
-        + `<span class="tl-bar"><span class="tl-fill" style="width:${(s * 100).toFixed(0)}%;background:${col}"></span></span>`
-        + `<span class="tl-txt">#${m.id} ${esc((m.text || "").slice(0, 70))}</span>`
-        + `<span class="tl-flag">${flag}</span></div>`;
+        + `<span class="tl-date" title="${esc(L.mVistoTit)}">${fecha(m.last_access)}</span>`
+        + `<span class="tl-bar" title="${esc(L.mFuerzaTit)}: ${s.toFixed(2)}"><span class="tl-fill" style="width:${(s * 100).toFixed(0)}%;background:${col}"></span></span>`
+        + `<span class="tl-txt" title="${esc((m.text || "").slice(0, 300))}">#${m.id} ${esc((m.text || "").slice(0, 70))}</span>`
+        + `${flag}</div>`;
     }).join("") || "";
   }
 
@@ -929,16 +1152,22 @@
     const ctx = canvas.getContext("2d");
     const r = canvas.getBoundingClientRect();
     const pad = 40, W = r.width, H = r.height;
+    let note = $("axes-note");
+    if (!note) {
+      note = document.createElement("div"); note.id = "axes-note"; note.className = "axes-note";
+      $("view-axes").appendChild(note);
+    }
+    note.textContent = L.ejesNota;
     ctx.clearRect(0, 0, W, H);
     const px = (v) => pad + v * (W - pad * 1.5);
-    const py = (v) => (H - pad) - v * (H - pad * 1.5);
+    const py = (v) => (H - pad) - v * (H - pad * 2.4);   // room at the top for the note
     // Axes.
     ctx.strokeStyle = "rgba(140,140,140,.5)"; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(pad, H - pad); ctx.lineTo(W - pad / 2, H - pad);
     ctx.moveTo(pad, H - pad); ctx.lineTo(pad, pad / 2); ctx.stroke();
-    ctx.fillStyle = getVar("--vscode-descriptionForeground"); ctx.font = "11px sans-serif";
-    ctx.fillText(L.axImportancia, W - 110, H - pad + 16);
-    ctx.save(); ctx.translate(14, pad + 60); ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = getVar("--vscode-descriptionForeground"); ctx.font = "12px " + (getVar("--vscode-font-family") || "sans-serif");
+    ctx.textAlign = "right"; ctx.fillText(L.axImportancia, W - pad / 2, H - pad + 18); ctx.textAlign = "left";
+    ctx.save(); ctx.translate(16, pad + 90); ctx.rotate(-Math.PI / 2);
     ctx.fillText(L.axFiabilidad, 0, 0); ctx.restore();
     // Diagonal guide: important but unreliable runs from top-left to bottom-right.
     AX = { canvas, pts: [] };
@@ -1008,7 +1237,7 @@
       + fila(L.sEscribible, db.writable ? L.sSi : L.sNo, !!db.writable)
       + fila(L.sTamano, bytes(db.size))
       + fila(L.sRuta, `<code>${esc(db.path || "?")}</code>`)
-      + `<div class="strow"><button class="sbtn" data-cmd="backup" title="${L.backupHint}">💾 ${L.backup}</button></div>`
+      + `<div class="btnrow"><button type="button" class="secondary" data-cmd="backup" title="${L.backupHint}">${icon("save")}${L.backup}</button></div>`
       + `</div>`
       + `<div class="scard"><h3>${L.hMemoria}</h3>`
       + fila(L.sTotal, L.sRecuerdos(st.total ?? "?"))
@@ -1029,24 +1258,26 @@
           const quien = ctx
             ? ctx + (fichero ? ` · ${esc(fichero)}` : "")
             : (fichero ? `${L.sMcpDb}: ${esc(fichero)}` : L.sMcpDesconocida);
-          const cerrar = `<button class="sbtn kill" data-cmd="kill" data-pid="${p.pid}" `
+          // A stale server needs a restart (primary); a current one may be closed
+          // (secondary). Words, not a 7px ↻/✕ that read as decoration.
+          const cerrar = `<button type="button" class="${p.stale ? "" : "secondary"} kill" data-cmd="kill" data-pid="${p.pid}" `
             + `title="${p.stale ? L.reiniciarActualizar : L.matarServidor}">`
-            + `${p.stale ? "↻" : "✕"}</button>`;
+            + `${p.stale ? L.reiniciar : L.cerrarSrv}</button>`;
           const aviso = p.stale
             ? ` <span class="sbadge-old" title="${L.sMcpViejoAviso}">${L.sMcpViejo(esc(p.version || ""))}</span>`
             : "";
-          return fila(`· ${quien}${aviso}`,
-            `${L.sDesde(p.arranque ? fecha(p.arranque) : "?")} · pid ${p.pid} ${cerrar}`);
+          return `<div class="srv"><span class="who">${quien}${aviso}</span>`
+            + `<span class="when">${L.sDesde(p.arranque ? fecha(p.arranque) : "?")} · pid ${p.pid}</span>${cerrar}</div>`;
         }).join(""))
       + `</div>`
       + `<div class="scard"><h3>${L.hRegistro}</h3>`
       + fila(L.sActivo, log.enabled ? L.sSi : L.sLogNo, !!log.enabled)
       + (log.last_activity ? fila(L.sUltima, fecha(log.last_activity)) : "")
       + (log.path ? fila(L.sRuta, `<code>${esc(log.path)}</code>`) : "")
-      + (log.path ? `<div class="strow"><button class="sbtn" data-cmd="open-log" data-path="${esc(log.path)}">📄 ${L.abrirLog}</button></div>` : "")
+      + (log.path ? `<div class="btnrow"><button type="button" class="secondary" data-cmd="open-log" data-path="${esc(log.path)}">${icon("file")}${L.abrirLog}</button></div>` : "")
       + `</div>`
-      + `<p class="hint">${L.estadoHint} `
-      + `<button class="sbtn" data-cmd="refresh-status">↻ ${L.refrescar}</button></p>`;
+      + `<p class="hint">${L.estadoHint}</p>`
+      + `<div class="btnrow"><button type="button" class="secondary" data-cmd="refresh-status">${icon("refresh")}${L.refrescar}</button></div>`;
     c.querySelectorAll("button[data-cmd]").forEach((b) => {
       b.onclick = () => {
         if (b.dataset.cmd === "backup") vscode.postMessage({ type: "backup" });
@@ -1079,7 +1310,7 @@
       const h = Math.round((x.tok / maxTok) * 100);
       const over = x.tok > presup;
       return `<span class="tbar" data-i="${i}" style="height:${Math.max(3, h)}%;`
-        + `background:${over ? "var(--sem-no,#e06c75)" : "var(--vscode-textLink-foreground)"}"></span>`;
+        + `background:${over ? "var(--vscode-charts-red, #e06c75)" : "var(--vscode-textLink-foreground)"}"></span>`;
     }).join("");
     c.innerHTML =
       `<div class="hero">`
@@ -1090,14 +1321,15 @@
       + `</div>`
       + `<div class="scard"><h3>${L.tMediaVs}</h3>`
       + `<div class="gauge"><span class="gfill" style="width:${usoPct}%"></span>`
-      + `<span class="gmark" title="${L.tPresupHook} ${presup}"></span></div>`
-      + `<div class="strow"><span class="slabel">${L.tMedia}</span><span class="sval">${media} ${L.tTok}</span></div>`
-      + `<div class="strow"><span class="slabel">${L.tPresupHook}</span><span class="sval">`
-      + `<button class="sbtn" data-budget="-50" title="−50">−</button> `
-      + `<b>${presup}</b> ${L.tTokTurno} `
-      + `<button class="sbtn" data-budget="50" title="+50">+</button> `
-      + `<button class="sbtn" data-budget="reset">${L.tReset}</button></span></div>`
-      + `<div class="strow"><span class="slabel">${L.tPresupId}</span><span class="sval">${s.identity_budget ?? L.guion} ${L.tTok}</span></div>`
+      + `</div>`
+      + `<div class="strow"><span></span><span class="slabel">${L.tMedia}</span><span class="sval">${media} ${L.tTok}</span></div>`
+      + `<div class="strow"><span></span><span class="slabel">${L.tPresupHook}</span><span class="sval budget-row">`
+      + `<span class="stepper"><button type="button" class="secondary" data-budget="-50" title="${L.bajar}" aria-label="${L.bajar}">−</button>`
+      + `<b>${presup}</b>`
+      + `<button type="button" class="secondary" data-budget="50" title="${L.subir}" aria-label="${L.subir}">+</button></span>`
+      + `<span class="unit">${L.tTokTurno}</span>`
+      + `<button type="button" class="secondary" data-budget="reset" title="${L.resetTit}">${L.tReset}</button></span></div>`
+      + `<div class="strow"><span></span><span class="slabel">${L.tPresupId}</span><span class="sval">${s.identity_budget ?? L.guion} ${L.tTok}</span></div>`
       + `</div>`
       + (serie.length
           ? `<div class="scard"><h3>${L.tHistoria(serie.length)}</h3>`
@@ -1112,7 +1344,7 @@
         const b = e.target.closest(".tbar");
         if (!b) { ro.innerHTML = "&nbsp;"; return; }
         const x = ult[+b.dataset.i]; if (!x) return;
-        ro.textContent = `${x.tok} ${L.tTok} · ${esc(x.etiqueta || "")} · ${x.ts}`;
+        ro.textContent = `${x.tok} ${L.tTok} · ${x.etiqueta || ""} · ${x.ts}`;
       });
       chart.addEventListener("pointerleave", () => { ro.innerHTML = "&nbsp;"; });
     }
@@ -1128,10 +1360,13 @@
   // ==========================================================================
   // LOG (live, color-coded decision log)
   // ==========================================================================
+  // The theme's own chart colors: they exist in every theme, light and dark included.
+  const C = (name, fb) => `var(--vscode-charts-${name}, ${fb})`;
   const LOG_COL = {
-    recall: "#4aa3df", remember: "#7ec36b", update: "#7ec36b", sleep: "#c48ae0",
-    dream: "#d08770", forget: "#e0a33f", purge: "#e06c75", unlearn: "#e06c75",
-    tokens: "#56b6c2", assist: "#8a8a8a", learn: "#7ec36b", ERROR: "#e06c75",
+    recall: C("blue", "#4aa3df"), remember: C("green", "#7ec36b"), update: C("green", "#7ec36b"),
+    sleep: C("purple", "#c48ae0"), dream: C("orange", "#d08770"), forget: C("yellow", "#e0a33f"),
+    purge: C("red", "#e06c75"), unlearn: C("red", "#e06c75"), tokens: C("blue", "#56b6c2"),
+    assist: "var(--vscode-descriptionForeground)", learn: C("green", "#7ec36b"), ERROR: C("red", "#e06c75"),
   };
   function renderLog(d) {
     const c = $("view-log");
@@ -1161,14 +1396,14 @@
     if (ctxs) {
       const rows = Object.entries(ctxs).map(([ns, x]) => {
         const r = L.ideasRazones[x.reason] || x.reason || "-";
-        return `<div class="strow"><span class="slabel"><code>${esc(ns)}</code></span>`
+        return `<div class="strow"><span></span><span class="slabel"><code>${esc(ns)}</code></span>`
           + `<span class="sval">${esc(r)} · ${x.memories || 0} mem · ${x.links || 0} links · ${x.open_wedges || 0} wedges</span></div>`;
       }).join("");
       return `<div class="scard"><h3>${L.ideasDiag}</h3>${rows}</div>`;
     }
     const r = L.ideasRazones[diag.reason] || diag.reason || "-";
     return `<div class="scard"><h3>${L.ideasDiag}</h3>`
-      + `<div class="strow"><span class="slabel">${esc(r)}</span>`
+      + `<div class="strow"><span></span><span class="slabel">${esc(r)}</span>`
       + `<span class="sval">${diag.memories || 0} mem · ${diag.links || 0} links · ${diag.open_wedges || 0} wedges · ${diag.scored || 0} scored</span></div></div>`;
   }
   function renderIdeas(d) {
@@ -1184,10 +1419,10 @@
       const flat = (s || "").replace(/\s+/g, " ").trim();
       return esc(flat.length > max ? flat.slice(0, max - 1) + "…" : flat);
     };
-    c.innerHTML = `<p class="hint">${L.ideasIntro}</p>` + br.map((b) =>
+    c.innerHTML = `<p class="intro">${L.ideasIntro}</p>` + br.map((b) =>
       `<div class="idea">`
       // corta() already escapes: escaping the sentence again showed "didn&#39;t".
-      + `<div class="idea-h">💡 ${L.ideasHipotesis(corta(b.a, 70), corta(b.b, 70), corta(b.via, 70))}</div>`
+      + `<div class="idea-h">${L.ideasHipotesis(corta(b.a, 70), corta(b.b, 70), corta(b.via, 70))}</div>`
       + `<div class="idea-pair">`
       + `<span class="idea-node">#${b.a_id} ${corta(b.a, 220)}</span>`
       + `<span class="idea-node">#${b.b_id} ${corta(b.b, 220)}</span></div>`
@@ -1211,11 +1446,11 @@
       return (s ? `<b>${esc(s)}</b> ` : "") + (p ? `<i>${esc(p)}</i> ` : "")
         + (o ? `<b>${esc(o)}</b>` : "");
     };
-    c.innerHTML = `<p class="hint">${L.factsIntro}</p>` + fs.map((f) => {
+    c.innerHTML = `<p class="intro">${L.factsIntro}</p>` + fs.map((f) => {
       const extra = _ROLES.slice(3).filter((r) => f.fields[r])
         .map((r) => `${esc(r)}: ${esc(f.fields[r])}`).join(" · ");
       const estado = f.current ? "" : `<span class="fact-old">${L.factsCerrado}</span>`;
-      const ctx = f.context ? `<span class="fact-ctx">⟨${esc(f.context)}⟩</span>` : "";
+      const ctx = f.context ? `<span class="fact-ctx" style="color:${nsColor(f.context)}">${esc(f.context)}</span>` : "";
       return `<div class="fact${f.current ? "" : " cerrado"}">`
         + `<div class="fact-head"><span class="id">#${f.id}</span>${ctx}${estado}</div>`
         + `<div class="fact-triple">${chip(f)}</div>`
@@ -1239,8 +1474,19 @@
 
   function activateView(v) {
     VIEW = v;
-    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === v));
+    closeMenus();
+    // The body knows the view so the CSS can hide controls that do nothing there
+    // (search on Status, sort on the Map…): a control that does nothing reads as broken.
+    document.body.dataset.activeView = v;
+    document.querySelectorAll(".tab[data-view]").forEach((t) => {
+      const on = t.dataset.view === v;
+      t.classList.toggle("active", on);
+      t.setAttribute("aria-selected", String(on));
+      t.tabIndex = on ? 0 : -1;
+    });
     document.querySelectorAll(".view").forEach((s) => s.classList.toggle("active", s.id === "view-" + v));
+    layoutTabs();
+    if (v === "graph") syncLegend();
     if (REQUEST_VIEW[v]) {
       $("empty").classList.add("hidden");
       EMPTY_PLACEHOLDER[v](null);   // "Loading…"
@@ -1259,8 +1505,111 @@
   function updateMode(foco) {
     const m = $("mode").value;
     $("q").placeholder = PLACEHOLDER[m] || PLACEHOLDER.text;
+    // Say what the chosen mode does, right under the box: "recall nav" alone meant
+    // nothing to anyone who had not read the CLI's help.
+    const hint = own(L.modeHints, m) ? L.modeHints[m] : "";
+    $("mode-hint").textContent = hint;
+    $("mode-hint").classList.toggle("hidden", !hint);
     if (foco) $("q").focus();
   }
+
+  // --- popup menus ----------------------------------------------------------
+  // One open at a time; closed by Escape, a click elsewhere, or choosing an item.
+  let OPEN_MENU = null;
+  function closeMenus() {
+    if (!OPEN_MENU) return;
+    OPEN_MENU.menu.classList.add("hidden");
+    OPEN_MENU.button.setAttribute("aria-expanded", "false");
+    OPEN_MENU = null;
+  }
+  function toggleMenu(button, menu) {
+    const wasOpen = OPEN_MENU && OPEN_MENU.menu === menu;
+    closeMenus();
+    if (wasOpen) return;
+    menu.classList.remove("hidden");
+    button.setAttribute("aria-expanded", "true");
+    OPEN_MENU = { button, menu };
+    const first = menu.querySelector("button:not(:disabled)");
+    if (first) first.focus();
+  }
+  document.addEventListener("pointerdown", (e) => {
+    if (OPEN_MENU && !OPEN_MENU.menu.contains(e.target) && !OPEN_MENU.button.contains(e.target)) closeMenus();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && OPEN_MENU) { const b = OPEN_MENU.button; closeMenus(); b.focus(); return; }
+    if (OPEN_MENU && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      const items = [...OPEN_MENU.menu.querySelectorAll("button:not(:disabled)")];
+      const i = items.indexOf(document.activeElement);
+      const n = items.length;
+      if (n) items[(i + (e.key === "ArrowDown" ? 1 : n - 1)) % n].focus();
+      e.preventDefault();
+    }
+  });
+  $("more-actions").addEventListener("click", () => toggleMenu($("more-actions"), $("actions-menu")));
+  $("actions-menu").addEventListener("click", (e) => { if (e.target.closest("button")) closeMenus(); });
+
+  // --- tabs: priority+ overflow -------------------------------------------------
+  // In the side bar (~300px) only two of the nine tabs fit; the other seven sat behind
+  // a horizontal scroll with no visible cue, so most users never found Status, Tokens
+  // or Facts. Now the tabs that fit are shown in order, the rest go to "More ▾", and
+  // the active tab is always one of the visible ones.
+  const TAB_W = new Map();   // natural width per view, measured once all are visible
+  function layoutTabs() {
+    const strip = document.querySelector(".tabstrip");
+    const tabs = [...strip.querySelectorAll(".tab[data-view]")];
+    const more = $("tab-more");
+    if (!TAB_W.size || [...TAB_W.values()].some((w) => !w)) {
+      tabs.forEach((t) => t.classList.remove("overflowed"));
+      tabs.forEach((t) => TAB_W.set(t.dataset.view, t.getBoundingClientRect().width));
+    }
+    const nav = $("tabs");
+    const cs = getComputedStyle(nav);
+    const avail = nav.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const total = tabs.reduce((a, t) => a + TAB_W.get(t.dataset.view), 0);
+    if (!avail || total <= avail) {
+      tabs.forEach((t) => t.classList.remove("overflowed"));
+      more.classList.add("hidden");
+      return;
+    }
+    more.classList.remove("hidden");
+    const room = avail - more.getBoundingClientRect().width - 4;
+    const active = tabs.find((t) => t.dataset.view === VIEW) || tabs[0];
+    let used = TAB_W.get(active.dataset.view);
+    const shown = new Set([active]);
+    for (const t of tabs) {
+      if (t === active) continue;
+      const w = TAB_W.get(t.dataset.view);
+      if (used + w > room) break;
+      used += w; shown.add(t);
+    }
+    tabs.forEach((t) => t.classList.toggle("overflowed", !shown.has(t)));
+    const menu = $("tab-menu");
+    menu.innerHTML = "";
+    for (const t of tabs) {
+      if (shown.has(t)) continue;
+      const b = document.createElement("button");
+      b.type = "button"; b.setAttribute("role", "menuitem");
+      b.dataset.goto = t.dataset.view;
+      b.textContent = t.textContent;
+      b.style.gridTemplateColumns = "1fr";
+      b.onclick = () => activateView(t.dataset.view);
+      menu.appendChild(b);
+    }
+  }
+  $("tab-more").addEventListener("click", () => toggleMenu($("tab-more"), $("tab-menu")));
+  if (window.ResizeObserver) new ResizeObserver(() => layoutTabs()).observe($("tabs"));
+
+  // Arrow keys move between tabs, as in any tablist.
+  document.querySelector(".tabstrip").addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const views = [...document.querySelectorAll(".tab[data-view]")].map((t) => t.dataset.view);
+    const i = views.indexOf(VIEW);
+    const next = views[(i + (e.key === "ArrowRight" ? 1 : views.length - 1)) % views.length];
+    activateView(next);
+    const t = document.querySelector(`.tab[data-view="${next}"]`);
+    if (t && !t.classList.contains("overflowed")) t.focus();
+    e.preventDefault();
+  });
 
   function runAgentSearch() {
     const q = $("q").value.trim();
@@ -1313,15 +1662,7 @@
   });
 
   // UI events.
-  document.querySelectorAll(".tab").forEach((t) => t.onclick = () => activateView(t.dataset.view));
-  const tabstrip = document.querySelector(".tabstrip");
-  if (tabstrip) {
-    tabstrip.addEventListener("wheel", (e) => {
-      if (e.deltaY === 0) return;   // Let native horizontal scroll (trackpad deltaX) through.
-      e.preventDefault();
-      tabstrip.scrollLeft += e.deltaY;
-    }, { passive: false });
-  }
+  document.querySelectorAll(".tab[data-view]").forEach((t) => t.onclick = () => activateView(t.dataset.view));
   $("q").addEventListener("input", () => {
     if ($("mode").value === "text") repaint();   // Instant client-side filter.
   });
@@ -1335,8 +1676,17 @@
   });
   $("kind").addEventListener("change", () => repaint());
   $("sort").addEventListener("change", () => { if (VIEW === "list") repaint(); });
+  $("map-fit").addEventListener("click", () => {
+    if (G) { G.camTouched = false; fitGraph(); }
+  });
+  $("legend-toggle").addEventListener("click", () => {
+    LEGEND_OPEN = $("graph-legend").classList.contains("hidden");
+    syncLegend();
+  });
+  $("hops").disabled = true;   // Only means something in neighborhood mode.
   $("nbhd").addEventListener("change", () => {
     NBHD = $("nbhd").checked;
+    $("hops").disabled = !NBHD;
     if (NBHD && MAP_FOCUS == null && G && G.sel) MAP_FOCUS = G.sel;
     if (!NBHD) MAP_FOCUS = null;
     if (VIEW === "graph") renderGraph(visibleMemories());
@@ -1454,17 +1804,33 @@
   function renderPause() {
     $("paused-banner").classList.toggle("hidden", !PAUSED);
     const b = $("pause");
-    b.textContent = PAUSED ? "▶️" : "⏸";
-    b.title = PAUSED ? L.reanudar : L.pausar;
+    b.innerHTML = icon(PAUSED ? "play" : "pause");
+    labelled(b, PAUSED ? L.reanudar : L.pausar);
+    b.setAttribute("aria-pressed", String(PAUSED));
     b.classList.toggle("on", PAUSED);
   }
 
   window.addEventListener("resize", () => {
+    layoutTabs();
+    if (VIEW === "graph") syncLegend();
     if (VIEW === "graph" && G) { resizeCanvas(G.canvas); drawGraph(); }
     else if (VIEW === "axes") repaint();
   });
 
+  applyThemeColors();
+  // VS Code switches theme live: it rewrites <body>'s class and <html>'s variables.
+  if (window.MutationObserver) {
+    const onTheme = () => {
+      const before = THEME;
+      applyThemeColors();
+      if (themeKind() !== before) { renderChips(); repaint(); }
+    };
+    const mo = new MutationObserver(onTheme);
+    mo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
+  }
   applyLanguage();
+  layoutTabs();
   $("all").checked = true;
   vscode.postMessage({ type: "ready" });
 })();

@@ -22,14 +22,16 @@ recordando y decidiendo, las pestañas se actualizan en vivo sin cerrar y abrir.
 ## Qué muestra (nueve pestañas)
 
 - **Lista** — una tarjeta por recuerdo: texto, tipo (episódico / semántico / identidad),
-  y sus ejes medidos (importancia, fiabilidad, fuerza, usos, última vez visto). Estado con
-  iconos: 💤 latente · 📦 consolidado · ↩ reemplazado · ⚠️ pronto latente. Acciones por
-  tarjeta: 💡 conexiones · 💤 olvidar / ☀️ despertar · 🗑️ borrar.
+  y sus ejes medidos (importancia, fiabilidad, fuerza, usos, última vez visto); pasa el
+  ratón por cada uno para ver qué significa. Su estado va en etiquetas con nombre: latente,
+  consolidado, reemplazado, pronto latente. Acciones por tarjeta (iconos con nombre al pasar
+  el ratón): conexiones · mover de contexto · olvidar / despertar · borrar.
 - **Mapa** — el grafo asociativo real: nodos = recuerdos (color por proyecto, tamaño por
   importancia), aristas = asociaciones. Arrastra nodos, rueda para zoom, arrastra el fondo
   para desplazar, clic en un nodo lo resalta con sus vecinos y muestra detalle. Los puentes
   oníricos (`hc_dream` propuestos) salen de puntos. Las posiciones se conservan entre
-  refrescos (no re-baila).
+  refrescos (no re-baila). Botones para encajar la vista y mostrar la leyenda; en la barra
+  lateral la leyenda empieza plegada para no tapar los nodos.
 - **Tiempo** — recuerdos por acceso reciente, con barra de fuerza; marca los que están a
   punto de dormirse.
 - **Ejes** — dispersión importancia × fiabilidad (tamaño = fuerza); pasa el ratón para ver
@@ -53,14 +55,23 @@ recordando y decidiendo, las pestañas se actualizan en vivo sin cerrar y abrir.
   enseñan si se usó navegación y cuántos nodos visitó (`nav · N`).
 - **Modo recall / muse**: busca «como el agente». `recall` es el directo (sabe abstenerse);
   **muse** es la vía *eureka*: trae conexiones indirectas y recuerdos latentes. Escribe y
-  pulsa Enter. El 💡 de cada tarjeta lanza `muse` desde ese recuerdo.
-- **Chips de proyecto**: si hay varios contextos, aparecen arriba; clic para mostrar/ocultar
-  cada uno. Afecta a todas las vistas.
+  pulsa Enter. Bajo el buscador, una línea explica qué hace el modo elegido. El botón de
+  conexiones (bombilla) de cada tarjeta lanza `muse` desde ese recuerdo.
+- **Chips de contexto**: si hay varios, aparecen arriba. Clic en uno para ver solo ese
+  contexto; otro clic (o **Todos**) vuelve a todos. Afecta a todas las vistas.
+- Las acciones poco frecuentes (tejer el grafo, cambiar de base de datos, reportar un
+  problema) están en el menú **⋯** de arriba a la derecha, junto a pausa y refrescar.
+
+## Tema y tamaño
+
+Sigue el tema de VS Code — claro, oscuro o alto contraste — y cambia con él en vivo. Está
+pensado primero para la barra lateral: a unos 300px todas las vistas siguen a mano (las
+pestañas que no caben van a **Más**) y cada control dice qué es.
 
 ## Olvidar vs. borrar
 
-Igual que en el motor: **olvidar** (💤) solo adormece y es reversible (💤→☀️); **borrar**
-(🗑️) es físico e irreversible y pide **confirmación modal** — hace el borrado seguro +
+Igual que en el motor: **olvidar** (luna) solo adormece y es reversible (**despertar**, sol);
+**borrar** (papelera) es físico e irreversible y pide **confirmación modal** — hace el borrado seguro +
 `VACUUM` del CLI (`hipercampo purge`).
 
 ## Requisitos

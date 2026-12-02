@@ -13,6 +13,12 @@ Spanish is fully localized. [Leer en español](README.es.md).
 
 ![The memory list with importance, reliability, strength and uses](https://raw.githubusercontent.com/armandojaleo/hipercampo/main/editor/media/screenshots/list-dark.png)
 
+![The same list on a light theme](https://raw.githubusercontent.com/armandojaleo/hipercampo/main/editor/media/screenshots/list-light.png)
+
+It follows your VS Code theme — light, dark or high contrast — and switches with it live.
+It is built for the side bar first: at about 300px every view stays reachable (the tabs
+that do not fit go under **More**) and every control is labelled.
+
 ## Open the viewer
 
 - Select **Hipercampo** in the status bar to open a wide editor panel.
@@ -41,10 +47,14 @@ The nine views expose the memory instead of reducing it to a flat note list:
 ## Search and curation
 
 - **Text** filters the loaded memories instantly and never abstains.
-- **Recall**, **recall auto** and **recall nav** query memory like an agent. Result cards
-  explain score components, navigation mode and visited-node cost.
+- **Recall**, **Recall · auto** and **Recall · graph** query memory like an agent; a line
+  under the search box says what the chosen mode does. Result cards explain score
+  components, navigation mode and visited-node cost.
 - **Muse** surfaces indirect and dormant connections for exploration.
-- Context chips filter every view. Memories can be moved to an existing or new context.
+- Context chips: click one to see only that context, click it again (or **All**) to see
+  every context. They filter every view. Memories can be moved to an existing or new context.
+- Rare actions (weave the neighbor graph, change database, report a problem) live in the
+  **⋯** menu at the top right, next to pause and refresh.
 
 Forgetting is reversible: it only makes a memory dormant. Permanent deletion is physical,
 irreversible and always requires modal confirmation before the CLI performs the purge.

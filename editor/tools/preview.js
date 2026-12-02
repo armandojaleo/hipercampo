@@ -78,11 +78,73 @@ const DARK = {
   "textBlockQuote-background": "#222222", "inputValidation-errorBackground": "#5a1d1d",
   "font-family": "-apple-system, system-ui, sans-serif", "editor-font-family": "monospace",
   "font-size": "13px",
+  "menu-background": "#252526", "menu-foreground": "#cccccc", "menu-border": "#454545",
+  "menu-selectionBackground": "#04395e", "menu-selectionForeground": "#ffffff",
+  "button-secondaryBackground": "#3a3d41", "button-secondaryForeground": "#cccccc",
+  "button-secondaryHoverBackground": "#45494e", "dropdown-background": "#3c3c3c",
+  "dropdown-border": "#3c3c3c", "dropdown-foreground": "#cccccc", "editorWidget-border": "#454545",
+  "widget-shadow": "rgba(0,0,0,.36)", "editorWarning-foreground": "#cca700",
+  "inputValidation-warningBackground": "#352a05", "inputValidation-warningBorder": "#b89500",
+  "testing-iconPassed": "#73c991", "icon-foreground": "#c5c5c5",
+  "panelTitle-activeBorder": "#e7e7e7", "panelTitle-activeForeground": "#e7e7e7",
+  "panelTitle-inactiveForeground": "#9d9d9d",
+  "charts-blue": "#3794ff", "charts-green": "#89d185", "charts-orange": "#d18616",
+  "charts-red": "#f14c4c", "charts-yellow": "#cca700",
+};
+// VS Code "Light Modern" values for the same variables: the light theme has to be
+// SEEN to be checked, and without them every var() fell back to a dark default.
+const LIGHT = {
+  "editor-background": "#ffffff", "foreground": "#3b3b3b", "descriptionForeground": "#6b6b6b",
+  "focusBorder": "#005fb8", "panel-border": "#e5e5e5", "editorWidget-background": "#f8f8f8",
+  "editorWidget-border": "#e5e5e5", "input-background": "#ffffff", "input-foreground": "#3b3b3b",
+  "input-border": "#cecece", "dropdown-background": "#ffffff", "dropdown-border": "#cecece",
+  "dropdown-foreground": "#3b3b3b", "button-background": "#005fb8", "button-foreground": "#ffffff",
+  "button-hoverBackground": "#0258a8", "button-secondaryBackground": "#e5e5e5",
+  "button-secondaryForeground": "#3b3b3b", "button-secondaryHoverBackground": "#cccccc",
+  "badge-background": "#cccccc", "badge-foreground": "#3b3b3b", "textLink-foreground": "#005fb8",
+  "errorForeground": "#c72e0f", "toolbar-hoverBackground": "rgba(184,184,184,.31)",
+  "toolbar-activeBackground": "rgba(166,166,166,.31)",
+  "scrollbarSlider-background": "rgba(100,100,100,.4)", "charts-purple": "#652d90",
+  "charts-blue": "#1a85ff", "charts-green": "#388a34", "charts-orange": "#d18616",
+  "charts-red": "#e51400", "charts-yellow": "#bf8803",
+  "textBlockQuote-background": "#f2f2f2", "inputValidation-errorBackground": "#f2dede",
+  "inputValidation-errorBorder": "#be1100", "inputValidation-warningBackground": "#f6f5d2",
+  "inputValidation-warningBorder": "#b89500", "editorWarning-foreground": "#bf8803",
+  "testing-iconPassed": "#388a34", "icon-foreground": "#3b3b3b",
+  "menu-background": "#ffffff", "menu-foreground": "#3b3b3b", "menu-border": "#cecece",
+  "menu-selectionBackground": "#005fb8", "menu-selectionForeground": "#ffffff",
+  "widget-shadow": "rgba(0,0,0,.16)", "panelTitle-activeBorder": "#005fb8",
+  "panelTitle-activeForeground": "#3b3b3b", "panelTitle-inactiveForeground": "#6b6b6b",
+  "font-family": "-apple-system, system-ui, sans-serif", "editor-font-family": "monospace",
+  "font-size": "13px",
+};
+// VS Code "Dark High Contrast": black, white text, cyan borders on everything.
+const HC = {
+  "editor-background": "#000000", "foreground": "#ffffff", "descriptionForeground": "#ffffff",
+  "focusBorder": "#f38518", "contrastBorder": "#6fc3df", "contrastActiveBorder": "#f38518",
+  "panel-border": "#6fc3df", "editorWidget-background": "#0c141f", "editorWidget-border": "#6fc3df",
+  "input-background": "#000000", "input-foreground": "#ffffff", "input-border": "#6fc3df",
+  "dropdown-background": "#000000", "dropdown-border": "#6fc3df", "dropdown-foreground": "#ffffff",
+  "button-background": "#000000", "button-foreground": "#ffffff", "button-border": "#6fc3df",
+  "button-secondaryBackground": "#000000", "button-secondaryForeground": "#ffffff",
+  "badge-background": "#000000", "badge-foreground": "#ffffff", "textLink-foreground": "#21a6ff",
+  "errorForeground": "#f48771", "editorWarning-foreground": "#ffd700", "testing-iconPassed": "#73c991",
+  "menu-background": "#000000", "menu-foreground": "#ffffff", "menu-border": "#6fc3df",
+  "menu-selectionBackground": "#000000", "menu-selectionForeground": "#ffffff",
+  "panelTitle-activeBorder": "#6fc3df", "panelTitle-activeForeground": "#ffffff",
+  "panelTitle-inactiveForeground": "#ffffff", "icon-foreground": "#ffffff",
+  "charts-blue": "#3794ff", "charts-green": "#89d185", "charts-orange": "#d18616",
+  "charts-red": "#f14c4c", "charts-yellow": "#ffd700", "charts-purple": "#b180d7",
+  "font-family": "-apple-system, system-ui, sans-serif", "editor-font-family": "monospace",
+  "font-size": "13px",
 };
 function themeStyle(theme) {
-  if (theme !== "dark") return "";
-  const vars = Object.entries(DARK).map(([k, v]) => `--vscode-${k}:${v};`).join("");
-  return `<style>:root{${vars}} html,body{background:#1e1e1e;}</style>`;
+  const pal = theme === "dark" ? DARK : theme === "light" ? LIGHT : theme === "hc" ? HC : null;
+  if (!pal) return "";
+  const vars = Object.entries(pal).map(([k, v]) => `--vscode-${k}:${v};`).join("");
+  // VS Code also tags <body> with the theme kind; the viewer reads it.
+  return `<style>:root{${vars}} html,body{background:${pal["editor-background"]};}</style>`
+    + `<script>document.addEventListener("DOMContentLoaded",()=>document.body.classList.add(${JSON.stringify(theme === "hc" ? "vscode-high-contrast" : "vscode-" + theme)}));</script>`;
 }
 
 function parseArgs(argv) {
@@ -154,7 +216,7 @@ function main() {
   if (a.shot && !browser) console.warn("· sin navegador (Chrome/Edge); genero HTML sin captura. Fuerza con CHROME_BIN.");
   for (const [lang, view] of combos) {
     const page = buildStandalone(lang, view, data, a.theme);
-    const tag = `${lang}_${view}${a.theme === "dark" ? "_dark" : ""}`;
+    const tag = `${lang}_${view}${a.theme === "light" ? "" : "_" + a.theme}`;
     const htmlFile = path.join(a.out, `viewer_${tag}.html`);
     fs.writeFileSync(htmlFile, page, "utf8");
     let line = "· " + path.relative(process.cwd(), htmlFile);

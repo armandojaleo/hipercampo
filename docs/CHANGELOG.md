@@ -5,6 +5,40 @@ All notable changes to this project are documented here. Format loosely based on
 
 ## [Unreleased]
 
+### Changed — viewer (extension v0.9.25): usable in the side bar, and on light themes
+Measured with Playwright at 300px, the side bar's usual width, before touching anything:
+- **Seven of the nine tabs could not be seen.** Only List and Map fit; the rest sat
+  behind a horizontal scroll with no cue. The test "at 300px the panel does not scroll
+  sideways" was green throughout: it checked the page, not whether a view was
+  reachable. Tabs that do not fit now go under **More ▾**, and the active one is always
+  visible.
+- **Controls of 13–21px, actions as bare emoji.** 💡📁💤🗑️ and 🕸🐛 had no label (🕸
+  rendered as a pentagon on Windows) and ignored the theme. They are now 16px line
+  icons in 26px targets that follow the theme's colors and have accessible names; rare
+  actions (weave, change database, report a problem) moved to a ⋯ menu, with words.
+- **Abbreviations nobody could read.** "imp · fiab", and one shared tooltip for four
+  different state emoji. Metrics now show the full word with its meaning on hover;
+  states are named badges. The search modes say what they do under the box.
+- Controls only appear where they do something: no search on Status, no sort on the
+  Map. The map legend folds (it covered a third of the nodes) and the map has a visible
+  "fit" button; the node detail can be closed and gained "Move".
+- **Light theme.** Context names used `hsl(h 60% 55%)`, readable on dark and between
+  1.7:1 and 2.5:1 on white for six of eight sample names. Colors computed by the panel
+  (contexts, map states, edges, log actions) now follow the theme kind and switch live;
+  the log uses the theme's own chart colors. Checked on Light Modern, Dark Modern and
+  Dark High Contrast palettes in the preview.
+- Fixed along the way: the scope label always read "all contexts", even when the panel
+  had opened filtered to this project; the empty state printed its hint twice; the
+  token chart's hover showed `&lt;` for `<`; a context chip's tooltip said "show/hide"
+  but the click isolates.
+- Eight new Playwright tests (`tests/e2e/usability.spec.js`): every view reachable and
+  every control ≥ 22px at 300px, named icon buttons, a truthful scope label, the hint
+  once, view-specific controls, and context-name contrast ≥ 3:1 on light and dark.
+  Each was seen failing against the previous viewer (the dark-theme contrast test
+  excepted: it passed before too, and guards the fix from regressing dark).
+- Not verified: inside VS Code itself. The checks ran on the same page outside it, with
+  the theme variables of each palette injected.
+
 ### Security and fixes — a random-jump review with adversarial subagents
 Every item below has a regression test that was seen failing against the old code.
 - **Memory text could break out of the injected block.** A stored line holding

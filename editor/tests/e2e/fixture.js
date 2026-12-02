@@ -65,10 +65,10 @@ const test = base.test.extend({
  * Open the real webview and return an array collecting any page error.
  * The temp file is removed once loaded; the browser already holds the content.
  */
-async function openViewer(page, { language = "en", view = "list", data = SAMPLE } = {}) {
+async function openViewer(page, { language = "en", view = "list", data = SAMPLE, theme = "dark" } = {}) {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  const file = writePage(language, view, data, "dark");
+  const file = writePage(language, view, data, theme);
   try {
     await page.goto("file:///" + path.resolve(file).split(path.sep).join("/"),
                     { waitUntil: "load" });
