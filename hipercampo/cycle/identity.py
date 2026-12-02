@@ -25,7 +25,7 @@ Lives in a reserved context (`__self__`) that:
   - does NOT fade with time: a lesson learned doesn't expire from disuse.
 """
 
-from ..support.safety import scan_injection
+from ..support.safety import neutralise, scan_injection
 
 SELF_NAMESPACE = "__self__"
 
@@ -90,7 +90,7 @@ def format_identity(rows: list) -> str:
         kind = normalise_type(prefix)
         if kind is None:                  # no recognisable prefix: it's a lesson
             kind, body = "lesson", text
-        body = " ".join(body.split())
+        body = neutralise(body)          # one line, cannot forge the frame
         # The identity is injected as RULES at session start: the one place a
         # hostile "lesson" would read as an order. Flag it like recall does.
         if scan_injection(body):

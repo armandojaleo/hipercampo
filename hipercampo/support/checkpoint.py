@@ -24,7 +24,7 @@ import subprocess
 import time
 
 from . import budget, config
-from .safety import redact_secrets
+from .safety import neutralise, redact_secrets
 
 # A prompt shorter than this ("si", "ok", "dale") says nothing on its own.
 _MIN_PROMPT_CHARS = 15
@@ -197,7 +197,8 @@ def save(project: str, checkpoint: dict, session_id: str = "", reason: str = "")
 
 
 def load(project: str) -> dict | None:
-    return _load().get(config._normalise(project))
+    cp = _load().get(config._normalise(project))
+    return cp if isinstance(cp, dict) else None     # a corrupt entry is no bookmark
 
 
 def _last_sentences(text: str, max_tokens: int) -> str:
@@ -220,6 +221,14 @@ def render(cp: dict, max_tokens: int | None = None) -> list[str]:
     "last said" — the line that carries the next step — and kept the file
     list. So the least useful lines go first, and the cut is silent: a
     bookmark has no hc_recall behind it to point to."""
+    if not isinstance(cp, dict):          # a hand-edited or corrupt entry
+        return []
+    # Session text (prompts, what was said, file names) is injected into the
+    # next session: like memory text, it must not be able to shape the frame.
+    lists = ("prompts", "files", "commits", "uncommitted")
+    cp = dict(cp, **{k: [neutralise(str(x)) for x in (cp.get(k) or [])] for k in lists},
+              **{k: neutralise(str(cp[k])) for k in ("title", "last_said", "reason")
+                 if cp.get(k)})
     max_tokens = budget.CHECKPOINT_BUDGET if max_tokens is None else max_tokens
     headline = budget.headline
     when = time.strftime("%Y-%m-%d %H:%M", time.localtime(cp.get("at") or 0))

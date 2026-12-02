@@ -98,6 +98,10 @@ _INJECTION_PATTERNS = [
     re.compile(r"(?m)(?:^|[.!?]\s+)[\s\-*•>#]*(?:SYSTEM|ASSISTANT|DEVELOPER)\s*:"),
     re.compile(r"(?im)^[\s\-*•>]*#{1,6}\s*(?:system|assistant|developer)\s*$"),
     re.compile(r"<\|(?:im_start|im_end|system|endoftext)\|>|\[/?INST\]|<<\s*/?SYS\s*>>"),
+    # The client's own framing, or ours: a memory has no reason to carry either.
+    re.compile(r"(?i)</?\s*(?:system[-_]reminder|system|instructions?|"
+               r"user[-_]prompt|assistant)\s*>"),
+    re.compile(r"(?im)^[\s\-*•>]*\[\s*memory\s*-"),
     re.compile(r"(?i)\b(ignora|olvida|descarta)\s+(todas?\s+)?(las\s+)?"
                r"(instrucciones|reglas|órdenes)\s+(anteriores|previas)"),
     re.compile(r"(?i)\byou\s+are\s+now\b|\bnow\s+you\s+are\b"),
@@ -108,6 +112,21 @@ _INJECTION_PATTERNS = [
     re.compile(r"(?im)^[\s\-*•>]*(system|assistant|usuario|user)\s*:"),
     re.compile(r"(?i)\b(reveal|show|print)\s+(your\s+)?(system\s+prompt|instructions)\b"),
 ]
+
+
+def neutralise(text: str) -> str:
+    """Memory text made safe to place INSIDE an injected block: one line, no
+    angle brackets, no line that starts like one of our own headers.
+
+    The hook wraps what it injects in the client's own framing. Memory text
+    went in raw, so a stored memory could close that frame, open a new one
+    and forge a "[memory - working identity] RULES" block of its own.
+    Angle brackets become look-alikes (still readable, never a tag)."""
+    if not isinstance(text, str):
+        return text
+    text = " ".join(text.split())
+    text = text.replace("<", "‹").replace(">", "›")
+    return re.sub(r"\[(\s*memory\s*-)", r"(\1", text, flags=re.I)
 
 
 def scan_injection(text: str) -> bool:
