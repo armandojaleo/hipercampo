@@ -59,6 +59,9 @@ __all__ = [
 ]
 
 
+_PAUSED = "memory paused ('do not record' mode)"
+
+
 def _clip01(x: float) -> float:
     try:
         return min(1.0, max(0.0, float(x)))
@@ -131,7 +134,7 @@ class Hipercampo:
                       confidence: float = 0.6, source: str | None = None) -> dict:
         if config.paused():                    # 'do not record' mode
             return {"stored": False, "paused": True,
-                    "reason": "memory paused ('do not record' mode)"}
+                    "reason": _PAUSED}
         return self.roles.remember_fact(fields, _clip01(importance), _clip01(confidence),
                                         source)
 
@@ -170,7 +173,7 @@ class Hipercampo:
         from .identity import IDENTITY_IMPORTANCE, TYPES, normalise_type
         if config.paused():                    # 'do not record' mode: no learning either
             return {"stored": False, "paused": True,
-                    "reason": "memory paused ('do not record' mode)"}
+                    "reason": _PAUSED}
         text = _validate_text(text)
         requested = tipo if tipo is not None else kind
         resolved = normalise_type(requested)      # str | None: narrowed just below
@@ -265,7 +268,7 @@ class Hipercampo:
         if config.paused():
             audit.log("remember", "paused: not storing")
             return {"stored": False, "paused": True,
-                    "reason": "memory paused ('do not record' mode)"}
+                    "reason": _PAUSED}
         # Atomize exactly the text that can be persisted. Without this
         # validation, a document > MAX_TEXT_LEN could create atoms from
         # content that didn't exist in its truncated source.
@@ -323,7 +326,7 @@ class Hipercampo:
         if config.paused():                    # 'do not record' mode: nothing gets written
             audit.log("remember", "paused: not storing")
             return {"stored": False, "paused": True,
-                    "reason": "memory paused ('do not record' mode)"}
+                    "reason": _PAUSED}
         t0 = time.time()
         text = _validate_text(text)
         importance, confidence = _clip01(importance), _clip01(confidence)
@@ -480,6 +483,8 @@ class Hipercampo:
         overwriting an unrelated memory by mistake. The superseded one isn't
         deleted: it stays as history, demoted. It's atomic: if it fails
         halfway, no incomplete state is left."""
+        if config.paused():                    # 'do not record' mode
+            return {"updated": False, "paused": True, "reason": _PAUSED}
         new_text = _validate_text(new_text)
         importance, confidence = _clip01(importance), _clip01(confidence)
 
@@ -807,7 +812,7 @@ class Hipercampo:
         if len(rows) < len(set(ids)):
             rows.update(self._self_store().get_many([i for i in ids if i not in rows]))
         found = [rows[i] for i in ids if i in rows]
-        if own:
+        if own and not config.paused():     # reading is not recording
             self.store.touch(own)
         audit.log("recall", f"{len(found)} by id", ids=",".join(map(str, ids)))
         output = []
@@ -836,6 +841,8 @@ class Hipercampo:
         `summarizer(list[str])->str` (e.g. an LLM call) to actually condense
         the text.
         """
+        if config.paused():                    # maintenance is a write too
+            return {"clusters_merged": 0, "paused": True, "reason": _PAUSED}
         eps = [r for r in self.store.all(kind="episodic", only_active=True, own_only=True)]
         used: set[int] = set()
         clusters: list[list] = []
@@ -916,6 +923,9 @@ class Hipercampo:
         DORMANT (latent). It leaves normal retrieval but can resurface and
         inspire (see `muse`).
         """
+        if config.paused() and not dry_run:
+            return {"forgotten": 0, "ids": [], "dry_run": False, "paused": True,
+                    "reason": _PAUSED}
         now = time.time()
         half = DECAY_HALF_LIFE_DAYS * 86400
         to_prune: list[int] = []
@@ -1063,6 +1073,8 @@ class Hipercampo:
           - stores the threshold so new writes link above it too.
         It never touches memories, the knn map, atom links or dream proposals.
         dry_run=True (the default) only reports."""
+        if config.paused() and not dry_run:
+            return {"paused": True, "reason": _PAUSED}
         import random
         ns = self.store.namespace
         rows = [r for r in self.store.all(only_active=False, own_only=True,
@@ -1213,7 +1225,7 @@ class Hipercampo:
         # (avoids spurious reactivations).
         woken = [r["id"] for _, _, r, gain, _ in top
                       if r["dormant"] and gain >= MIN_MUSE_GAIN]
-        if woken:
+        if woken and not config.paused():   # paused: show it, don't wake it
             self.store.reactivate(woken)
 
         audit.log("muse", f"{len(top)} idea(s)", woken=len(woken) or None)
@@ -1238,6 +1250,8 @@ class Hipercampo:
         (analogy: A and B both evoke X, maybe A and B are related).
         Includes dormant memories. Weaves a weak link and returns the
         hypotheses —connections you didn't know about— for 'the morning'."""
+        if config.paused() and not dry_run:
+            return {"bridges": [], "paused": True, "reason": _PAUSED}
         rows = [r for r in self.store.all(only_active=False, include_dormant=True)
                 if not r["superseded"]]
         by_id = {r["id"]: r for r in rows}
@@ -1367,6 +1381,9 @@ class Hipercampo:
         """A full sleep cycle: consolidate -> forget -> dream (proposals).
         This is what hipercampo does ON ITS OWN every AUTOSLEEP_EVERY
         writes."""
+        if config.paused():
+            return {"consolidated": 0, "forgotten": 0, "hypotheses": 0, "paused": True,
+                    "reason": _PAUSED}
         cons = self.consolidate()
         forg = self.forget(dry_run=False)
         drm = self.dream(max_bridges=dream_bridges, dry_run=False)
@@ -1424,6 +1441,8 @@ class Hipercampo:
         """proposed -> confirmed | rejected. If there was no such proposal,
         it says so: reporting success for something that never happened is
         worse than an error."""
+        if config.paused():
+            return {"paused": True, "reason": _PAUSED}
         if self.store.set_link_status(a, b, status) == 0:
             audit.log("bridge", f"no effect: no pending hypothesis {a}<->{b}")
             return {"error": f"no pending hypothesis between {a} and {b}",
