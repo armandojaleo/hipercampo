@@ -134,6 +134,70 @@ def test_vacuum_does_not_break_inside_transaction():
         s.close()
 
 
+_SECRET = "hunter2-ZQX-98765"
+_DOC = (f"The staging database password is {_SECRET} and must be rotated. "
+        "The deployment pipeline runs every night at two in the morning on the build cluster. "
+        "Frontend bundles are served through the content delivery network with long cache "
+        "headers. The billing service talks to the payments provider through a signed webhook "
+        "endpoint. Customer support escalations go to the on-call rotation listed in the team "
+        "wiki page. Database migrations must be reviewed by two engineers before they are "
+        "merged to main. Load tests are executed weekly against the staging environment with "
+        "synthetic traffic.")
+
+
+def _rows_holding(path, needle) -> list:
+    import sqlite3
+    con = sqlite3.connect(path)
+    try:
+        mem = [r[0] for r in con.execute("SELECT id FROM memories WHERE text LIKE ?",
+                                         (f"%{needle}%",))]
+        facts = [r[0] for r in con.execute("SELECT id FROM facts WHERE fields LIKE ?",
+                                           (f"%{needle}%",))]
+        return mem + facts
+    finally:
+        con.close()
+
+
+def _files_holding(path, needle) -> list:
+    return [p.name for p in Path(path).parent.glob(Path(path).name + "*")
+            if p.is_file() and needle.encode() in p.read_bytes()]
+
+
+def test_purging_an_atom_also_purges_the_document_it_came_from(tmp_path):
+    """recall returns the atom; purging it, as the docstring says to, left the
+    source document holding the same secret. 'No longer in the file' was false."""
+    path = str(tmp_path / "p.db")
+    hc = Hipercampo(path, namespace="proj")
+    try:
+        r = hc.remember(_DOC)
+        assert r.get("atomized"), f"setup must atomize, or this proves nothing: {r}"
+        hit = [h for h in hc.recall("staging database password", k=3) if _SECRET in h["text"]]
+        assert hit, "the secret is not recallable: setup is wrong"
+        hc.purge(ids=[hit[0]["id"]])
+        assert _rows_holding(path, _SECRET) == [], "a copy of the secret survived"
+        # The long-lived MCP server never closes: the WAL must not keep it either.
+        assert _files_holding(path, _SECRET) == [], _files_holding(path, _SECRET)
+    finally:
+        hc.close()
+
+
+def test_purging_a_fact_removes_its_structured_row(tmp_path):
+    path = str(tmp_path / "f.db")
+    hc = Hipercampo(path, namespace="proj")
+    try:
+        hc.remember_fact({"subject": "vault", "predicate": "password is",
+                          "object": _SECRET})
+        ids = _rows_holding(path, _SECRET)
+        assert ids, "setup stored nothing"
+        shadow = hc.store.db.execute("SELECT id FROM memories WHERE text LIKE ?",
+                                     (f"%{_SECRET}%",)).fetchone()[0]
+        hc.purge(ids=[shadow])
+        assert _rows_holding(path, _SECRET) == [], "the facts row kept the secret"
+        assert _SECRET not in str(hc.ask_role("object", {"subject": "vault"}))
+    finally:
+        hc.close()
+
+
 if __name__ == "__main__":
     try:
         code = run_tests(dict(globals()))

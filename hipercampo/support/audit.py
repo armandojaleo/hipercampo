@@ -101,6 +101,28 @@ def log(action: str, detail: str = "", **fields) -> None:
         pass
 
 
+def scrub(texts) -> int:
+    """Removes the log lines that quote any of `texts` (a purge). The log keeps
+    the first characters of what was remembered, so a purged secret stayed in
+    hipercampo.log next to the database. Returns how many lines went."""
+    if _PATH is None or not _PATH.exists():
+        return 0
+    needles = [_one_line(t)[:40] for t in texts if isinstance(t, str) and len(t.strip()) >= 8]
+    if not needles:
+        return 0
+    try:
+        lines = _PATH.read_text(encoding="utf-8", errors="replace").splitlines(keepends=True)
+        kept = [ln for ln in lines if not any(n in ln for n in needles)]
+        if len(kept) == len(lines):
+            return 0
+        tmp = _PATH.with_name(_PATH.name + f".{os.getpid()}.tmp")
+        tmp.write_text("".join(kept), encoding="utf-8")
+        os.replace(tmp, _PATH)
+        return len(lines) - len(kept)
+    except Exception:
+        return 0
+
+
 _ENTRY = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} \S")
 
 

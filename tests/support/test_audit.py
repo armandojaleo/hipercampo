@@ -235,6 +235,25 @@ def test_the_savings_counter_reads_both_spellings():
     assert saved == 300, f"expected 150 per line, got {saved}"
 
 
+def test_scrub_removes_only_the_lines_that_quote_a_purged_text():
+    """purge() deleted the row but hipercampo.log kept its first 60 chars."""
+    from hipercampo.support import audit
+    log = Path("data/_t_scrub.log")
+    log.parent.mkdir(exist_ok=True)
+    log.write_text("2026-12-02 10:00:00 remember  stored · text=the vault password is "
+                   "hunter2-ZQX-98765 for now\n"
+                   "2026-12-02 10:00:01 recall    1 result · query=deploy\n", encoding="utf-8")
+    previous = audit._PATH
+    audit._PATH = log
+    try:
+        gone = audit.scrub(["the vault password is hunter2-ZQX-98765 for now"])
+    finally:
+        audit._PATH = previous
+    text = log.read_text(encoding="utf-8")
+    log.unlink()
+    assert gone == 1 and "hunter2" not in text and "query=deploy" in text, text
+
+
 if __name__ == "__main__":
     clean()
     codigo = run_tests(dict(globals()))

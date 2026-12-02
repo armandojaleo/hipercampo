@@ -447,6 +447,17 @@ class Store:
             # overwrite overhead isn't paid on normal writes.
             self.db.execute("PRAGMA secure_delete = ON")
         try:
+            # A fact's shadow memory owns its structured row: leaving it kept the
+            # same text in facts.fields, still answerable through ask_role.
+            fact_ids: list[int] = []
+            for start in range(0, len(ids), 400):
+                chunk = ids[start:start + 400]
+                marks = ",".join("?" * len(chunk))
+                fact_ids += [r[0] for r in self.db.execute(
+                    f"SELECT fact_id FROM memories WHERE id IN ({marks}) AND namespace = ? "
+                    "AND fact_id IS NOT NULL", (*chunk, self.namespace))]
+            self.db.executemany("DELETE FROM facts WHERE id = ? AND namespace = ?",
+                                [(i, self.namespace) for i in fact_ids])
             self.db.executemany("DELETE FROM memories WHERE id = ? AND namespace = ?",
                                 [(i, self.namespace) for i in ids])
             self.db.executemany(
@@ -454,9 +465,22 @@ class Store:
                 [(i, i, self.namespace) for i in ids])
             self._commit()
             self._invalidate_nav()
+            if secure and not self._txn_depth:
+                self.checkpoint_wal()
         finally:
             if secure:
                 self.db.execute("PRAGMA secure_delete = OFF")
+
+    def checkpoint_wal(self) -> bool:
+        """Folds the WAL into the file and truncates it. secure_delete zeroes
+        the page in the database, but the WAL still held the old frames: in the
+        long-lived MCP server a purged or unlearned secret stayed on disk until
+        the process closed. Returns False if busy readers kept it from finishing."""
+        try:
+            row = self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+            return bool(row) and row[0] == 0
+        except sqlite3.Error:
+            return False
 
     def vacuum(self) -> None:
         """Rewrites the file, compacting it: reclaims the space of what was
@@ -470,6 +494,7 @@ class Store:
         self.db.commit()                       # nothing can be left open
         self.db.execute("VACUUM")
         self.db.commit()
+        self.checkpoint_wal()                  # VACUUM's own frames held the old pages
 
     def mark_dormant(self, ids: list[int]):
         """Makes memories dormant: forgotten-but-NOT-deleted. Leave normal

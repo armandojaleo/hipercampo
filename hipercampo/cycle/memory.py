@@ -1093,22 +1093,56 @@ class Hipercampo:
                                                   own_only=True)
                         if r["dormant"] and r["last_access"] < threshold]
 
-        chosen = [r["id"] for r in target]
+        asked = [r["id"] for r in target]
+        copies, revive = self._purge_copies(target)
+        chosen = asked + copies
         if dry_run or not chosen:
             audit.log("purge", f"{len(chosen)} to purge (dry run)" if dry_run
                       else "nothing to purge", ids=",".join(map(str, chosen)) or None)
             return {"purged": 0 if dry_run else len(chosen), "ids": chosen,
-                    "dry_run": dry_run,
+                    "copies": copies, "dry_run": dry_run,
                     "note": "PHYSICAL and irreversible deletion; this is a dry run"
                             if dry_run else "nothing matched the criteria"}
 
+        with self.store.transaction():
+            if revive:
+                self.store.unconsolidate(revive)    # their group is going away
         self.store.delete(chosen, secure=True)      # overwrites, not just unlinks
+        audit.scrub([r["text"] for r in target])    # the log quoted it too
+        from .roles import RoleMemory
+        self.roles = RoleMemory(self.store)          # its cache held the purged facts
         if vacuum:
             self.store.vacuum()                       # and reclaims the disk space
         audit.log("purge", f"{len(chosen)} PHYSICALLY purged",
                   vacuum=vacuum or None, ids=",".join(map(str, chosen)))
-        return {"purged": len(chosen), "ids": chosen, "vacuum": vacuum,
-                "note": "physical and irreversible deletion; no longer in the file"}
+        return {"purged": len(chosen), "ids": chosen, "copies": copies, "vacuum": vacuum,
+                "note": "physical and irreversible deletion, copies included; no longer "
+                        "in this file or its log. Backups made before still hold it."}
+
+    def _purge_copies(self, target: list) -> tuple[list[int], list[int]]:
+        """Other OWN rows holding the same text, which a purge must take too.
+
+        The same text lives on in derived rows: the document an atom was cut
+        from (and the atoms of a purged document), and the `[grouped xN]`
+        memory sleep folded it into. Purging only the id asked for left the
+        secret there while reporting it gone. Containment, not link-following:
+        it catches exactly the rows that hold the text. A group that goes is
+        dissolved: its other members are returned to life (second list)."""
+        texts = [r["text"] for r in target if len(r["text"]) >= 20]
+        asked = {r["id"] for r in target}
+        if not texts:
+            return [], []
+        own = self.store.all(only_active=False, include_dormant=True, own_only=True)
+        copies = [r for r in own if r["id"] not in asked and any(
+            x in r["text"] or (len(r["text"]) >= 20 and r["text"] in x) for x in texts)]
+        gone = asked | {r["id"] for r in copies}
+        revive: set[int] = set()
+        for g in copies:
+            if g["kind"] == "semantic" and g["text"].startswith("[grouped x"):
+                lines = set(g["text"].split("\n- ")[1:])
+                revive |= {r["id"] for r in own if r["consolidated"]
+                           and r["text"] in lines and r["id"] not in gone}
+        return [r["id"] for r in copies], sorted(revive)
 
     def _link_entities(self, mem_id: int, text: str, actives: list, evicted) -> int:
         """Associate the new memory with those sharing a RARE name with it
