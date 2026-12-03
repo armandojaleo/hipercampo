@@ -23,6 +23,8 @@ import time
 
 import re
 
+from collections import Counter
+
 import numpy as np
 from typing import Any
 
@@ -43,6 +45,7 @@ from .tuning import (
     NOISE_MIN_N, GATE_ENABLED, REINFORCE_MIN_SCORE, UPDATE_MIN_SIMILARITY,
     LINK_SIMILARITY, ENTITY_LINK_WEIGHT, ENTITY_MAX_DF, RELINK_MIN_MEMORIES,
     NAV_WRITE_NEIGHBORS, NAV_WRITE_MIN_MEMORIES, CONSOLIDATE_SIMILARITY,
+    CONSOLIDATE_COMMON_SHARE, CONSOLIDATE_RARITY_MIN,
     DECAY_HALF_LIFE_DAYS, FORGET_STRENGTH_FLOOR, RETENTION_FLOOR, UTILITY_CAP,
     DREAM_LOW, DREAM_HIGH, DREAM_IDEAL, MIN_MUSE_GAIN, MUSE_DORMANT_FLOOR,
     MAX_TEXT_LEN, MAX_MEMORIES, REDACT_SECRETS, AUTOSLEEP_EVERY,
@@ -83,6 +86,51 @@ def _sanitize(text):
     if REDACT_SECRETS and isinstance(text, str) and scan_secrets(text):
         return redact_secrets(text)
     return text
+
+
+def _same_subject_rule(rows: list):
+    """Which episodes may be grouped: (i, j) -> bool.
+
+    Similarity sees SHAPE. 'lumen listens on port 9128' and 'atlas listens on
+    port 8477' are 0.6+ alike, so consolidation grouped them, and the group then
+    answered the question about ORION's port: on a simulated 12-month project it
+    halved current-fact accuracy (0.74 -> 0.37) and put old and new values of
+    one fact in the same text 18% of the time. In the real memory it grouped
+    'commit eba84ae)' with 'commit c546810)'.
+
+    Without a parser the subject of a sentence cannot be named, but a
+    DIFFERENCE can be seen. Two episodes may group when every word that differs
+    between them is common, or when one is contained in the other (a fragment,
+    or the same sentence with more detail). Any other specific difference keeps
+    them apart: a substitution (orion/jade, 8080/8081) is another subject or a
+    changed value, and two different facts about one subject ('orion is fine
+    today' + 'orion deploys with systemd') dilute each other in one bundled
+    vector, measured: the group lost the deploy question to another service's
+    fact (12% of lexical questions). A word is SPECIFIC when it
+      - has a digit or the shape of a name/identifier (always), or
+      - is rare: in fewer than CONSOLIDATE_COMMON_SHARE of the episodes (and
+        never fewer than 3). Rarity is only judged from CONSOLIDATE_RARITY_MIN episodes
+        on; below that there is no sample to call a word rare by.
+    That also keeps a changed value (8080 vs 8081) out of its old group.
+    """
+    toks = [words(r["text"]) for r in rows]
+    shaped = [entities(r["text"]) for r in rows]
+    n = len(rows)
+    df = Counter(t for s in toks for t in s)
+    common_min = max(3.0, CONSOLIDATE_COMMON_SHARE * n)
+    judge_rarity = n >= CONSOLIDATE_RARITY_MIN
+
+    def specific(t: str, i: int, j: int) -> bool:
+        if any(c.isdigit() for c in t) or t in shaped[i] or t in shaped[j]:
+            return True
+        return judge_rarity and df[t] < common_min
+
+    def compatible(i: int, j: int) -> bool:
+        if toks[i] <= toks[j] or toks[j] <= toks[i]:
+            return True                     # a fragment of, or more on, the same
+        return not any(specific(t, i, j) for t in toks[i] ^ toks[j])
+
+    return compatible
 
 
 def _clip01(x: float) -> float:
@@ -986,6 +1034,11 @@ class Hipercampo:
         # blob was decoded inside the inner loop: O(N^2) copies for O(N^2)
         # comparisons, on sleep's most expensive path.
         mat = self.store.matrix(eps)
+        compatible = _same_subject_rule(eps)
+        # An atom IS a sentence of its source: folding it back archives the atom
+        # and undoes the split that lets a buried fact be found on its own.
+        atom_pairs = {frozenset(p) for p in
+                      self.store.atom_sources([r["id"] for r in eps]).items()}
         for i, r in enumerate(eps):
             if r["id"] in used:
                 continue
@@ -1010,6 +1063,13 @@ class Hipercampo:
                 if len(group_idx) > 1 and not np.all(
                         similarity_batch(mat[j], mat[group_idx[1:]])
                         >= CONSOLIDATE_SIMILARITY):
+                    continue
+                # same subject: must not disagree with ANY member on a name,
+                # number or rare word (see _same_subject_rule)
+                if not all(compatible(j, g) for g in group_idx):
+                    continue
+                if any(frozenset((eps[j]["id"], eps[g]["id"])) in atom_pairs
+                       for g in group_idx):
                     continue
                 group.append(eps[j])
                 group_idx.append(j)

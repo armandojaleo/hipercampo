@@ -60,6 +60,28 @@ All notable changes to this project are documented here. Format loosely based on
   MRR 0.225 that way and 0.170 when asked first. Each phase now starts from a
   fresh memory, so the global score is 0.723, not the 0.742 quoted before.
 
+### Changed
+- **Consolidation only folds the same thing said again.** It grouped by shape:
+  "lumen listens on port 9128" with "atlas listens on port 8477", and the group
+  then answered the question about orion's port. On `scripts/aging.py` (12
+  simulated months, 3 seeds) it halved current-fact accuracy (0.74 → 0.37), put old
+  and new values of one fact in one text 18% of the time, halved incident recall
+  and multiplied context tokens by five. In the real memory it would have made 94
+  groups, among them "commit eba84ae)" with "commit c546810)". Now two episodes
+  group only when every word that differs is common, or when one is contained in
+  the other (a fragment, or the same sentence with more detail). A name, a number
+  or a rare word that differs keeps them apart, and so does a different fact about
+  the same subject, which dilutes both in one vector (measured). An atom is never
+  folded back into its own source either: that undid atomization, and it was most
+  of what consolidation did on the real memory. After: 0.724 against 0.74 without
+  consolidating, no mixed values, incidents 1.0, same tokens; the real memory
+  makes 2 groups, both fragments of a fact stored whole.
+- **The consolidation ablation rewarded the defect.** It seeded facts and their
+  distractors only, so every group it made mixed the two (20 → 11 nodes), and MRR
+  "rose" because a group containing the fact counted as a hit. It now seeds
+  restatements as well and fails on any group that holds two subjects (the old
+  engine makes 8).
+
 ### Added
 - **`scripts/aging.py`: the four questions on one stream.** A project played out
   over simulated months (facts that change, routine chatter, rare incidents) and

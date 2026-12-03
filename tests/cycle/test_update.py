@@ -8,6 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # tests/
 
+from hipercampo.cycle import memory                         # noqa: E402
 from hipercampo.cycle.memory import Hipercampo             # noqa: E402
 
 _DB = "data/_test_update.db"
@@ -88,10 +89,19 @@ def _live(hc) -> list:
 
 
 def _grouped(hc):
+    """A group holding two DIFFERENT facts. Consolidation stopped making these on
+    2026-12-03 (it only folds restatements now), but every memory written before
+    keeps them: the real one had 105. So the group is built the old way, on
+    purpose, and update must still handle it."""
     hc.remember("The staging database lives on host kestrel01 in rack 4")
     hc.remember("The staging database backups run on host kestrel01 every night")
     hc.remember("Deploys to production happen on Thursdays after the standup")
-    hc.consolidate()
+    rule = memory._same_subject_rule
+    memory._same_subject_rule = lambda rows: (lambda i, j: True)
+    try:
+        hc.consolidate()
+    finally:
+        memory._same_subject_rule = rule
     groups = [r for r in hc.store.all(only_active=True) if r["kind"] == "semantic"]
     assert groups, "the setup must produce a group, or this test proves nothing"
     return groups[0]

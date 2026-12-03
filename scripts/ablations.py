@@ -31,6 +31,22 @@ def _seed(varied_confidence: bool = True) -> Hipercampo:
     return hc
 
 
+_RESTATE = ("otra vez hoy", "según el log de hoy", "de nuevo hoy")
+
+
+def _seed_restated() -> Hipercampo:
+    hc = _seed(varied_confidence=True)
+    for i, (fact, _) in enumerate(CASES):
+        hc.remember(f"{fact} {_RESTATE[i % len(_RESTATE)]}", 0.5, 0.95)
+    return hc
+
+
+def _subjects_in(text: str) -> int:
+    """How many different facts/distractors a grouped text holds."""
+    return (sum(fact in text for fact, _ in CASES)
+            + sum(d in text for d in DISTRACTORS))
+
+
 def _mrr(hc: Hipercampo, hops: int = 0) -> dict[str, float]:
     """MRR over identical queries; a summary containing the fact counts as a hit."""
     previous_paused = config.paused
@@ -104,18 +120,27 @@ def run() -> dict:
         }
         propagation_hc.close()
 
-        raw = _seed(varied_confidence=True)
-        consolidated = _seed(varied_confidence=True)
+        # Each fact is ALSO said again in other words, as a real memory gets
+        # it. Consolidation's job is to fold those restatements; its failure is
+        # to fold different subjects. The old version of this ablation seeded
+        # facts and distractors only, so every group it made mixed a fact with
+        # its distractor (20 -> 11 nodes), and MRR "rose" because a group that
+        # CONTAINED the fact counted as a hit. It rewarded the defect.
+        raw = _seed_restated()
+        consolidated = _seed_restated()
         before = len(raw.store.all(only_active=True, own_only=True))
         result = consolidated.consolidate()
         after = sum(
             not row["consolidated"]
             for row in consolidated.store.all(only_active=True, own_only=True)
         )
+        groups = [r["text"] for r in consolidated.store.all(only_active=False)
+                  if r["kind"] == "semantic"]
         consolidation = {
             "full": {
                 "mrr": _mrr(consolidated),
                 "active_nodes": after,
+                "mixed_groups": sum(_subjects_in(g) > 1 for g in groups),
                 **result,
             },
             "without_consolidation": {
@@ -169,6 +194,9 @@ def evaluate(report: dict) -> list[str]:
     ablated_mrr = consolidation["without_consolidation"]["mrr"]["global"]
     if full_mrr < ablated_mrr - 0.02:
         failures.append("consolidation degrades MRR by more than 0.02")
+    if consolidation["full"]["mixed_groups"]:
+        failures.append(f"consolidation mixed subjects in "
+                        f"{consolidation['full']['mixed_groups']} group(s)")
     return failures
 
 
@@ -189,7 +217,8 @@ def print_report(report: dict) -> None:
           f"{consolidation['without_consolidation']['active_nodes']}→"
           f"{consolidation['full']['active_nodes']} · MRR "
           f"{consolidation['without_consolidation']['mrr']['global']:.3f}→"
-          f"{consolidation['full']['mrr']['global']:.3f}")
+          f"{consolidation['full']['mrr']['global']:.3f} · "
+          f"mixed groups={consolidation['full']['mixed_groups']}")
 
 
 def main(argv: list[str] | None = None) -> int:

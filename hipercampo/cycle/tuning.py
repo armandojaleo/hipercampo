@@ -118,7 +118,11 @@ NAV_WRITE_MIN_MEMORIES = 6        # before this, don't close small creative wedg
 # Usage still decides what is KEPT (forget reads strength); content decides what
 # ANSWERS. Kept as a knob so the claim stays testable.
 STRENGTH_RANK_WEIGHT = float(os.environ.get("HIPERCAMPO_STRENGTH_WEIGHT", "0.0"))
-CONSOLIDATE_SIMILARITY = 0.60    # fuse episodes this similar
+CONSOLIDATE_SIMILARITY = 0.60    # fuse episodes this similar...
+# ...and only about the same subject: a word that differs must be common, i.e.
+# present in at least this share of the episodes (judged from this many on).
+CONSOLIDATE_COMMON_SHARE = 0.10
+CONSOLIDATE_RARITY_MIN = 20
 DECAY_HALF_LIFE_DAYS = 14.0      # rate at which unreinforced strength fades
 FORGET_STRENGTH_FLOOR = 0.15     # below this and unused -> pruning candidate
 RETENTION_FLOOR = 0.40           # minimum retention value (4 axes) to NOT forget

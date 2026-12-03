@@ -114,7 +114,8 @@ def test_consolidation_does_not_absorb_foreign_text():
     _sembrar()
     hc = Hipercampo(_DB, namespace="hipercampo", linked=["player"])
     hc.remember("los hipervectores de diez mil bits toleran mucho ruido", 0.6)
-    hc.remember("los hipervectores se comparan con distancia de Hamming", 0.6)
+    # a restatement: consolidation only folds the same thing said again
+    hc.remember("los hipervectores de diez mil bits toleran mucho ruido, según el log", 0.6)
     hc.consolidate()
     semanticos = hc.store.all(kind="semantic", only_active=False)
     # Sin esta guardia el test es MUDO: si la consolidación no produjera nada, el

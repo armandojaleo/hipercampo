@@ -168,6 +168,58 @@ def test_consolidation_merges_and_archives():
     assert despues["active_episodic"] < antes["active_episodic"]
 
 
+def _grouped(hc):
+    return [r["text"] for r in hc.store.all(only_active=False) if r["kind"] == "semantic"]
+
+
+def test_consolidation_never_groups_different_subjects():
+    """Same-shaped facts about different services were grouped by shape:
+    '[grouped x2] lumen port 9128 / atlas port 8477', which then answered the
+    question about ORION's port. On a 12-month simulated project, consolidation
+    halved current-fact accuracy (0.74 -> 0.37). In the real memory it grouped
+    'commit eba84ae)' with 'commit c546810)'. A name, number or rare word that
+    differs means a different subject (or a changed value): never one group."""
+    hc = fresh()
+    for i in range(30):
+        hc.remember(f"el servicio nodo{i} escucha en el puerto {8000 + 37 * i}", 0.6)
+    hc.remember("la persona responsable de orion es marta", 0.6)
+    hc.remember("la persona responsable de jade es raul", 0.6)
+    hc.consolidate()
+    assert _grouped(hc) == []
+
+
+def test_consolidation_groups_restatements_of_the_same_subject():
+    """What it is for: the same thing said again, differing only in common words."""
+    hc = fresh()
+    for i in range(24):                          # a corpus where these words are common
+        hc.remember(f"nota {i}: el informe {i} quedó listo hoy otra vez según el log", 0.4)
+    hc.remember("el despliegue de orion falló hoy", 0.5)
+    hc.remember("el despliegue de orion falló otra vez según el log", 0.5)
+    hc.consolidate()
+    assert any("orion" in t and t.count("falló") == 2 for t in _grouped(hc)), _grouped(hc)
+
+
+def test_consolidation_does_not_fold_an_atom_back_into_its_source():
+    """A long text is split into atoms so a buried fact can be found alone
+    (hit@1 0.15 -> 1.00 at 64 facts per text). On the real memory, nearly every
+    group consolidation made was a source plus one of its own atoms: the atom
+    archived, the split undone."""
+    hc = fresh()
+    text = ("Resumen de la semana del equipo de plataforma. "
+            "El servicio orion migró su base de datos a postgres dieciséis sin incidencias. "
+            "La persona responsable de atlas pasa a ser marta desde el lunes. "
+            "El despliegue de kestrel se hace ahora con nomad en lugar de ansible. "
+            "La alerta de disco lleno en boreal se resolvió ampliando el volumen. "
+            "El presupuesto de observabilidad sube un veinte por ciento este trimestre. "
+            "Se acordó revisar los certificados de todos los dominios cada mes. "
+            "La reunión de seguimiento con el cliente de logística pasa a los jueves.")
+    r = hc.remember(text, 0.6)
+    assert r.get("atomized"), r                   # otherwise there is nothing to test
+    hc.consolidate()
+    for g in _grouped(hc):
+        assert "Resumen de la semana" not in g, g
+
+
 def test_consolidated_memory_remains_retrievable():
     hc = fresh()
     for extra in ("ayer", "esta mañana", "de nuevo"):

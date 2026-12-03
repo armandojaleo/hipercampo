@@ -35,7 +35,9 @@ def test_ablations_measure_real_contribution_and_limits():
     assert abs(propagation["full"]["global"]
                - propagation["without_propagation"]["global"]) <= 0.02
     consolidation = measured["consolidation"]
-    assert consolidation["full"]["active_nodes"] < 20
+    assert (consolidation["full"]["active_nodes"]
+            < consolidation["without_consolidation"]["active_nodes"])
+    assert consolidation["full"]["mixed_groups"] == 0
     assert consolidation["full"]["mrr"]["global"] >= 0.80
 
 
@@ -51,8 +53,12 @@ def test_gate_detects_regression_by_mechanism():
     broken["propagation"]["full"]["global"] = 0.0
     mutations.append((broken, "propagation"))
     broken = copy.deepcopy(report())
-    broken["consolidation"]["full"]["active_nodes"] = 20
+    broken["consolidation"]["full"]["active_nodes"] = (
+        broken["consolidation"]["without_consolidation"]["active_nodes"])
     mutations.append((broken, "consolidation"))
+    broken = copy.deepcopy(report())
+    broken["consolidation"]["full"]["mixed_groups"] = 1
+    mutations.append((broken, "mixed subjects"))
     for candidate, expected in mutations:
         assert any(expected in failure for failure in ablations.evaluate(candidate))
 
