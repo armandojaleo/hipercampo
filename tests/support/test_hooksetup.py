@@ -19,7 +19,7 @@ from helpers import ROOT  # noqa: E402
 sys.path.insert(0, str(ROOT))
 from hipercampo.support import hooksetup  # noqa: E402
 
-_ALL = ["SessionStart", "UserPromptSubmit", "PreCompact", "SessionEnd"]
+_ALL = ["SessionStart", "UserPromptSubmit", "PreCompact", "SessionEnd", "PreToolUse"]
 
 
 def test_project_scope_creates_settings_from_scratch(tmp_path):
@@ -28,9 +28,16 @@ def test_project_scope_creates_settings_from_scratch(tmp_path):
     assert result["already_present"] == []
 
     written = json.loads((tmp_path / ".claude" / "settings.json").read_text("utf-8"))
-    for event in _ALL:
+    for event in _ALL[:-1]:
         cmds = [h["command"] for g in written["hooks"][event] for h in g["hooks"]]
         assert "python -m hipercampo.cli hook" in cmds
+    # The reflex hook runs before every action: isolated Python, by file path,
+    # never the package (numpy), and only for the tools a reflex can watch.
+    [group] = written["hooks"]["PreToolUse"]
+    [entry] = group["hooks"]
+    assert " -I " in entry["command"] and entry["command"].endswith('reflexhook.py"'), entry
+    assert set(group["matcher"].split("|")) == {"Bash", "PowerShell", "Write", "Edit",
+                                                "MultiEdit", "NotebookEdit"}, group
 
 
 def test_preserves_unrelated_hooks_and_keys(tmp_path):
@@ -98,7 +105,7 @@ def test_loose_match_recognises_a_differently_spelled_existing_command(tmp_path)
 
     # Only the two read-side events were there: the write side is added,
     # the existing entries are left alone.
-    assert result["installed"] == ["PreCompact", "SessionEnd"]
+    assert result["installed"] == ["PreCompact", "SessionEnd", "PreToolUse"]
     assert set(result["already_present"]) == {"SessionStart", "UserPromptSubmit"}
 
 
@@ -113,6 +120,21 @@ def test_an_install_from_before_checkpoints_reports_itself_incomplete(tmp_path):
                      for e in ("SessionStart", "UserPromptSubmit")}}
     (settings / "settings.json").write_text(json.dumps(old), encoding="utf-8")
     assert hooksetup.hook_installed("project", str(tmp_path)) is False
+
+
+def test_an_install_from_before_reflexes_reports_itself_incomplete(tmp_path):
+    """Installs made before reflexes have the four session hooks and no
+    PreToolUse: a learned reflex would never speak. `enable` must offer the
+    upgrade, and the upgrade adds only what is missing."""
+    settings = tmp_path / ".claude"
+    settings.mkdir(parents=True)
+    old = {"hooks": {e: [{"hooks": [{"type": "command",
+                                     "command": "python -m hipercampo.cli hook"}]}]
+                     for e in _ALL[:-1]}}
+    (settings / "settings.json").write_text(json.dumps(old), encoding="utf-8")
+    assert hooksetup.hook_installed("project", str(tmp_path)) is False
+    assert hooksetup.install_hook("project", str(tmp_path))["installed"] == ["PreToolUse"]
+    assert hooksetup.hook_installed("project", str(tmp_path)) is True
 
 
 def test_a_bom_settings_file_is_read_not_replaced(tmp_path):

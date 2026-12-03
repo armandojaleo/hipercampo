@@ -797,6 +797,32 @@ def cmd_predictions(args) -> int:
     return 0
 
 
+def cmd_reflexes(args) -> int:
+    """Reflexes: lessons that warn before the action that taught them (see
+    cycle/reflexes.py). Lists them with how often each spoke, or retires one."""
+    hc = _hc()
+    try:
+        if getattr(args, "retire", None) is not None:
+            r = hc.retire_reflex(args.retire)
+            print(json.dumps(r, ensure_ascii=False))
+            return 0 if r.get("retired") else 1
+        rows = hc.reflexes(include_retired=getattr(args, "all", False))
+    finally:
+        hc.close()
+    if getattr(args, "json", False):
+        print(json.dumps({"reflexes": rows}, ensure_ascii=False, default=str))
+        return 0
+    if not rows:
+        print("No reflexes yet (hc_reflex on a learned lesson, via hc_tools).")
+        return 0
+    for r in rows:
+        state = "" if r["active"] else " (retired)"
+        where = f" in *{r['where_path']}*" if r["where_path"] else ""
+        print(f"#{r['id']}{state} [{r['tools']}{where}] spoke {r['fires']} times  /{r['pattern']}/")
+        print(f"    {r['lesson'][:150]}")
+    return 0
+
+
 def cmd_reindex(args) -> int:
     """Weaves the neighbor graph (denser map + better recall). With
     --all-namespaces weaves EACH context on its own, without crossing them
@@ -1227,6 +1253,7 @@ _COMMANDS = {
     "doctor": cmd_doctor, "hook": cmd_hook, "identity": cmd_identity,
     "servers": cmd_servers, "restart": cmd_restart, "facts": cmd_facts,
     "predictions": cmd_predictions,
+    "reflexes": cmd_reflexes,
     "reindex": cmd_reindex, "budget": cmd_budget, "reclassify": cmd_reclassify,
     "relink": cmd_relink,
     "dream": cmd_dream, "list": cmd_list, "graph": cmd_graph, "status": cmd_status,
@@ -1311,6 +1338,11 @@ def main(argv=None) -> int:
     pr.add_argument("--namespace", help="context (defaults to the environment's)")
     pr.add_argument("--all-namespaces", action="store_true",
                     help="predictions of ALL contexts (tagged, scored apart)")
+    rf = sub.add_parser("reflexes",
+                        help="lessons that warn before the action that taught them")
+    rf.add_argument("--json", action="store_true", help="JSON output")
+    rf.add_argument("--all", action="store_true", help="include retired reflexes")
+    rf.add_argument("--retire", type=int, metavar="ID", help="retire this reflex")
     ri = sub.add_parser("reindex", help="weave the neighbor graph (denser map, better recall)")
     ri.add_argument("--neighbors", type=int, default=12, help="neighbors per memory")
     ri.add_argument("--namespace", help="context (defaults to the environment's)")

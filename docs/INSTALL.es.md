@@ -182,9 +182,10 @@ claude mcp add hipercampo -- docker run --rm -i -v hipercampo_data:/data hiperca
 }
 ```
 
-Reinicia Claude Code. Deberías ver 18 herramientas: `hc_remember`, `hc_recall`,
-`hc_muse`, `hc_dream`, `hc_accept_bridge`, `hc_reject_bridge`, `hc_update`,
-`hc_remember_fact`, `hc_ask_role`, `hc_consolidate`, `hc_forget`, `hc_stats`.
+Reinicia Claude Code. Deberías ver 7 herramientas anunciadas: `hc_remember`, `hc_recall`, `hc_update`,
+`hc_learn`, `hc_assist`, `hc_stats` y `hc_tools`, que carga las otras 15 cuando
+hacen falta (`hc_muse`, `hc_dream`, `hc_remember_fact`, `hc_forget`, `hc_predict`,
+`hc_reflex`…). Con `HIPERCAMPO_TOOLS=all`, las 22 desde el principio.
 
 ### Memoria compartida entre TODOS los proyectos (global)
 
@@ -329,7 +330,7 @@ p.terminate()
 python handshake_check.py
 ```
 
-En ambos casos debe listar las 18 herramientas `hc_*`.
+En ambos casos debe listar las 7 herramientas `hc_*` anunciadas (22 con `HIPERCAMPO_TOOLS=all`).
 
 ---
 
@@ -351,6 +352,17 @@ no pierde nada. Hay uno por proyecto, se sobrescribe cada vez y vive en
 `hipercampo.checkpoints.json` junto a la base de datos, nunca en la memoria. Es
 extractivo (sin LLM): fiable en los hechos, más flojo en la intención. Solo funciona
 en Claude Code, porque los demás clientes no tienen esos hooks.
+
+**Reflejos.** Una lección también puede avisar *antes* de la acción que la enseñó.
+Cuando una acción causó la lección, `hc_reflex(lesson_id, trigger, example)` le
+añade una expresión regular sobre el comando (o sobre el texto que escribe un
+Write/Edit), y un hook `PreToolUse` le recuerda la lección a Claude antes de una
+acción que case. Avisa; nunca permite ni deniega nada. Un disparador solo se acepta
+si casa con la acción que falló y calla con tu trabajo normal reciente (como mucho
+un 3% de las últimas sesiones guardadas), porque los escritos a la ligera se
+midieron como ruido. Habla una vez por sesión y reflejo, y `hipercampo reflexes`
+enseña cuántas veces lo hizo. El hook es Python aislado que no carga el motor:
+~90 ms por comando (medido en Windows; ~110 ms cuando avisa).
 
 ```bash
 hipercampo hook-install --global      # para todos los proyectos a partir de ahora
@@ -427,8 +439,8 @@ python scripts/tokens.py       # la factura, medida en tu propia máquina
 
 | Fuente | Coste | Cuándo se paga |
 |---|---:|---|
-| Herramientas anunciadas (7, por defecto) | ~810 tok | en **cada** petición |
-| …con `HIPERCAMPO_TOOLS=all` (las 18) | ~2.070 tok | en cada petición |
+| Herramientas anunciadas (7, por defecto) | ~1.080 tok | en **cada** petición |
+| …con `HIPERCAMPO_TOOLS=all` (las 22) | ~2.810 tok | en cada petición |
 | Identidad de trabajo (al arrancar) | ≤500 tok | 1 vez por sesión |
 | Inyección del hook | ≤350 tok | solo en los turnos que disparan |
 
@@ -437,7 +449,7 @@ viajan en cada petición aunque nunca la uses. Por eso, de entrada solo se anunc
 las seis de uso diario (`hc_remember`, `hc_recall`, `hc_update`, `hc_learn`,
 `hc_assist`, `hc_stats`) más `hc_tools`.
 
-**No se pierde nada.** Las otras doce están a una llamada:
+**No se pierde nada.** Las otras 15 están a una llamada:
 
 ```
 hc_tools()                                     -> lista lo que hay, una línea cada una
@@ -449,7 +461,7 @@ Al activarse quedan registradas y el servidor avisa al cliente
 ejecutan además en la misma llamada a propósito: si un cliente ignora el aviso, la
 capacidad tiene que seguir estando disponible igual.
 
-¿Prefieres las 18 anunciadas desde el principio? `"HIPERCAMPO_TOOLS": "all"`.
+¿Prefieres las 22 anunciadas desde el principio? `"HIPERCAMPO_TOOLS": "all"`.
 
 Los presupuestos de inyección se ajustan con `HIPERCAMPO_HOOK_BUDGET` (350 por
 defecto, `0` lo desactiva) y `HIPERCAMPO_IDENTITY_BUDGET` (500). Los recuerdos
@@ -536,7 +548,7 @@ devuelve el campo `db` con la ruta absoluta.
 
 ### Controlar su uso desde Claude
 
-Las 18 herramientas te dan control total, sin tocar código:
+Las 22 herramientas te dan control total, sin tocar código:
 
 | Quieres… | Pídele a Claude (usa la tool) |
 |----------|-------------------------------|

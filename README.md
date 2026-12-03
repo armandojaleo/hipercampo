@@ -310,13 +310,13 @@ A memory that eats your context window is in the way, so the bill is measurable:
 
 | Source | Cost | When |
 |---|---:|---|
-| Announced tools (7, default) | ~810 tok | **every** request |
-| …with `HIPERCAMPO_TOOLS=all` (18) | ~2,070 tok | every request |
+| Announced tools (7, default) | ~1,080 tok | **every** request |
+| …with `HIPERCAMPO_TOOLS=all` (22) | ~2,810 tok | every request |
 | Hook injection | ≤350 tok | only on turns that fire |
 
 The expensive part is not the memory — it's the tool descriptions, which travel in
 every request even if you never call them. So only the six daily tools are
-announced; the other twelve are activated **hot** by `hc_tools`, which registers
+announced; the other 15 are activated **hot** by `hc_tools`, which registers
 them, notifies the client (`tools/list_changed`) and runs the requested one in the
 same call — so the capability holds even if the client ignores the notification.
 
@@ -376,6 +376,8 @@ whole life of a session, not just in each turn:
  SessionStart ──▶ who you are (rules, lessons)  +  where you left off   ≤500 + ≤250 tok
       │
  every prompt ──▶ an INDEX of what's relevant (#id → hc_recall for detail)  ≤350 tok
+      │
+ every action ──▶ a REFLEX, only if it matches a lesson's trigger (seen red first)
       │
  PreCompact / ──▶ writes the bookmark: session title, what was asked, files changed
  SessionEnd       (not failed edits), commits, the end of the last message

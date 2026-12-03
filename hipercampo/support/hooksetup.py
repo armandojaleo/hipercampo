@@ -12,6 +12,7 @@ depending on someone having read that section.
 
 import json
 import os
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +25,19 @@ _EVENTS = {
     # The write side: where the session left off, so a new one starts there.
     "PreCompact": "guardando dónde lo dejamos...",
     "SessionEnd": "guardando dónde lo dejamos...",
+    # Reflexes (cycle/reflexes.py): before each action, does it match a lesson?
+    "PreToolUse": None,
 }
+# Only the tools whose input IS an action a reflex can read (support/reflexcore).
+_REFLEX_MATCHER = "Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit"
+
+
+def _reflex_command() -> str:
+    """Isolated Python (-I: no user site, no PYTHONPATH, no script dir on the
+    path) running the hook BY FILE PATH: it runs before every action, and
+    importing the package would cost numpy and the whole cycle each time."""
+    hook = Path(__file__).resolve().parent.parent / "reflexhook.py"
+    return f'"{Path(sys.executable).as_posix()}" -I "{hook.as_posix()}"'
 
 
 def settings_path(scope: str) -> Path:
@@ -94,10 +107,15 @@ def install_hook(scope: str, path: str | None = None) -> dict:
         if _has_our_hook(groups, event):
             present.append(event)
             continue
-        groups.append({"hooks": [{
-            "type": "command", "command": _COMMAND, "timeout": 15,
-            "statusMessage": status_message,
-        }]})
+        if event == "PreToolUse":
+            # No status message: it would flash on every single tool call.
+            groups.append({"matcher": _REFLEX_MATCHER, "hooks": [{
+                "type": "command", "command": _reflex_command(), "timeout": 5}]})
+        else:
+            groups.append({"hooks": [{
+                "type": "command", "command": _COMMAND, "timeout": 15,
+                "statusMessage": status_message,
+            }]})
         installed.append(event)
 
     if installed:

@@ -86,6 +86,26 @@ CREATE TABLE IF NOT EXISTS predictions (
     resolved_at REAL,
     memory_id   INTEGER                         -- the memory that tells it
 );
+CREATE TABLE IF NOT EXISTS reflexes (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    namespace       TEXT NOT NULL,
+    created         REAL NOT NULL,
+    pattern         TEXT NOT NULL,                 -- regex over the action
+    tools           TEXT NOT NULL,                 -- "Bash,PowerShell"
+    where_path      TEXT NOT NULL DEFAULT '',      -- fragment of the project path
+    lesson          TEXT NOT NULL,
+    memory_id       INTEGER,                       -- the lesson it belongs to
+    active          INTEGER NOT NULL DEFAULT 1,
+    checked_against INTEGER,
+    rate            REAL
+);
+CREATE TABLE IF NOT EXISTS reflex_fires (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    reflex_id   INTEGER NOT NULL,
+    session_id  TEXT NOT NULL DEFAULT '',
+    ts          REAL NOT NULL,
+    action_hash TEXT NOT NULL                      -- never the action itself
+);
 """
 
 # Indexes are SEPARATE and created AFTER migrating: on an old DB the columns
@@ -98,6 +118,7 @@ CREATE INDEX IF NOT EXISTS idx_facts_ns ON facts(namespace);
 CREATE INDEX IF NOT EXISTS idx_surprise_history_ns ON surprise_history(namespace, id);
 CREATE INDEX IF NOT EXISTS idx_vivos ON memories(namespace, strength DESC, last_access DESC);
 CREATE INDEX IF NOT EXISTS idx_predictions_ns ON predictions(namespace, status);
+CREATE INDEX IF NOT EXISTS idx_reflex_fires ON reflex_fires(reflex_id, session_id, ts);
 """
 
 
@@ -203,6 +224,39 @@ def _m009_predictions(db):
     )
 
 
+def _m010_reflexes(db):
+    """Reflexes (cycle/reflexes.py): a lesson's trigger, checked before each
+    action by reflexhook.py, and the record of when each one spoke. The record
+    keeps a hash of the action, never its text: commands carry secrets.
+
+    One statement at a time: `executescript` COMMITS first, which dropped the
+    savepoint `migrate` wraps each step in ("no such savepoint"), so the step
+    failed on a real v9 memory while a fresh database was fine."""
+    for statement in ('''CREATE TABLE IF NOT EXISTS reflexes (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    namespace       TEXT NOT NULL,
+    created         REAL NOT NULL,
+    pattern         TEXT NOT NULL,                 -- regex over the action
+    tools           TEXT NOT NULL,                 -- "Bash,PowerShell"
+    where_path      TEXT NOT NULL DEFAULT '',      -- fragment of the project path
+    lesson          TEXT NOT NULL,
+    memory_id       INTEGER,                       -- the lesson it belongs to
+    active          INTEGER NOT NULL DEFAULT 1,
+    checked_against INTEGER,
+    rate            REAL
+);
+CREATE TABLE IF NOT EXISTS reflex_fires (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    reflex_id   INTEGER NOT NULL,
+    session_id  TEXT NOT NULL DEFAULT '',
+    ts          REAL NOT NULL,
+    action_hash TEXT NOT NULL                      -- never the action itself
+);
+''').split(";"):
+        if statement.strip():
+            db.execute(statement)
+
+
 STEPS = [
     (1, "confidence_and_supersede", _m001_confidence_and_supersede),
     (2, "namespaces", _m002_namespaces),
@@ -213,8 +267,9 @@ STEPS = [
     (7, "persistent_surprise", _m007_persistent_surprise),
     (8, "namespaced_kind_index", _m008_namespaced_kind_index),
     (9, "predictions", _m009_predictions),
+    (10, "reflexes", _m010_reflexes),
 ]
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 
 # Columns that SCHEMA creates from scratch: if they're ALL present, the DB
 # was already born up to date.
@@ -226,6 +281,9 @@ CURRENT_COLUMNS = {
     "surprise_history": {"id", "namespace", "score"},
     "predictions": {"id", "namespace", "created", "claim", "because", "confidence",
                     "status", "outcome", "resolved_at", "memory_id"},
+    "reflexes": {"id", "namespace", "created", "pattern", "tools", "where_path", "lesson",
+                 "memory_id", "active", "checked_against", "rate"},
+    "reflex_fires": {"id", "reflex_id", "session_id", "ts", "action_hash"},
 }
 
 

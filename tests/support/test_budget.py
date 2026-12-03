@@ -440,8 +440,9 @@ def test_unadvertised_tools_remain_in_catalog():
     assert "hc_dream" in catalogo and "hc_health" in catalogo
     assert not (catalogo & anunciadas), "no puede estar en los dos sitios"
     # 12 + hc_predict and hc_outcome (the hypothesis log, 2026-12-03): added on
-    # demand on purpose, so they cost nothing on every request.
-    assert len(catalogo) == 14, sorted(catalogo)
+    # demand on purpose, so they cost nothing on every request. + hc_reflex, same
+    # reason: as parameters of the always-advertised hc_learn it cost +94 tokens.
+    assert len(catalogo) == 15, sorted(catalogo)
 
 
 def test_hot_activation_registers_and_executes_at_once():

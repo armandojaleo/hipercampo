@@ -181,9 +181,10 @@ claude mcp add hipercampo -- docker run --rm -i -v hipercampo_data:/data hiperca
 }
 ```
 
-Restart Claude Code. You should see 18 tools: `hc_remember`, `hc_recall`,
-`hc_muse`, `hc_dream`, `hc_accept_bridge`, `hc_reject_bridge`, `hc_update`,
-`hc_remember_fact`, `hc_ask_role`, `hc_consolidate`, `hc_forget`, `hc_stats`.
+Restart Claude Code. You should see 7 tools announced: `hc_remember`, `hc_recall`, `hc_update`,
+`hc_learn`, `hc_assist`, `hc_stats` and `hc_tools`, which loads the other 15 on
+demand (`hc_muse`, `hc_dream`, `hc_remember_fact`, `hc_forget`, `hc_predict`,
+`hc_reflex`…). With `HIPERCAMPO_TOOLS=all`, all 22 from the start.
 
 ### Turning it on per project (opt-in)
 
@@ -358,7 +359,7 @@ p.terminate()
 python handshake_check.py
 ```
 
-Either way it must list the 18 `hc_*` tools.
+Either way it must list the 7 announced `hc_*` tools (22 with `HIPERCAMPO_TOOLS=all`).
 
 ---
 
@@ -380,6 +381,17 @@ fresh one loses nothing. One bookmark per project, overwritten each time, kept i
 `hipercampo.checkpoints.json` next to the database, never in the memory itself. It is
 extractive (no LLM): reliable on facts, weaker on intent. Claude Code only, since
 other clients have no such hooks.
+
+**Reflexes.** A lesson can also warn *before* the action that taught it. When an
+action caused the lesson, `hc_reflex(lesson_id, trigger, example)` attaches a
+regular expression over the command (or over the text a Write/Edit puts down), and
+a `PreToolUse` hook tells Claude the lesson before a matching action runs. It warns;
+it never allows or denies anything. A trigger is only accepted if it matches the
+action that failed and stays quiet on your recent ordinary work (at most 3% of the
+latest saved sessions), because loosely written ones measured as noise. It speaks
+once per session per reflex, and `hipercampo reflexes` shows how often each one did.
+The hook runs isolated Python without loading the engine: ~90 ms per command
+(measured on Windows; ~110 ms when it speaks).
 
 ```bash
 hipercampo hook-install --global      # every project from now on
@@ -457,8 +469,8 @@ python scripts/tokens.py       # the bill, measured on your own machine
 
 | Source | Cost | When you pay it |
 |---|---:|---|
-| Announced tools (7, by default) | ~810 tok | on **every** request |
-| …with `HIPERCAMPO_TOOLS=all` (all 18) | ~2,070 tok | on every request |
+| Announced tools (7, by default) | ~1,080 tok | on **every** request |
+| …with `HIPERCAMPO_TOOLS=all` (all 22) | ~2,810 tok | on every request |
 | Working identity (at startup) | ≤500 tok | once per session |
 | Hook injection | ≤350 tok | only on turns that fire |
 
@@ -467,7 +479,7 @@ travel in every request even if you never use it. So only the six daily ones are
 announced up front (`hc_remember`, `hc_recall`, `hc_update`, `hc_learn`,
 `hc_assist`, `hc_stats`), plus `hc_tools`.
 
-**Nothing is lost.** The other twelve are one call away:
+**Nothing is lost.** The other 15 are one call away:
 
 ```
 hc_tools()                                     -> lists them, one line each
@@ -479,7 +491,7 @@ Once activated they are registered for real and the server notifies the client
 also run in that same call on purpose: if a client ignores the notification, the
 capability must stay reachable anyway.
 
-Prefer all 18 announced from the start? `"HIPERCAMPO_TOOLS": "all"`.
+Prefer all 22 announced from the start? `"HIPERCAMPO_TOOLS": "all"`.
 
 Injection budgets are tuned with `HIPERCAMPO_HOOK_BUDGET` (350 by default, `0`
 disables it) and `HIPERCAMPO_IDENTITY_BUDGET` (500). Memories go in **whole or not
@@ -565,7 +577,7 @@ returns a `db` field with the absolute path.
 
 ### Controlling its use from Claude
 
-The 18 tools give you full control, without touching code:
+The 22 tools give you full control, without touching code:
 
 | You want to… | Ask Claude (uses the tool) |
 |----------|-------------------------------|

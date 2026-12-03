@@ -319,7 +319,9 @@ class Hipercampo:
         return self._ss
 
     @resilient
-    def learn(self, text: str, kind: str = "lesson", tipo: str | None = None) -> dict:
+    def learn(self, text: str, kind: str = "lesson", tipo: str | None = None,
+              trigger: str | None = None, example: str | None = None,
+              where: str | None = None, tools=None) -> dict:
         """LEARN something about HOW TO WORK — not about the world.
 
         Rules, lessons from an error, decisions already made, and user
@@ -329,7 +331,12 @@ class Hipercampo:
         `tipo` is the old name of `kind` and still works: it was the public
         parameter of hc_learn, so dropping it would break callers that already
         exist in the wild. Legacy Spanish values ("regla", "leccion"...) are
-        accepted too and normalised — see identity.LEGACY_TYPES."""
+        accepted too and normalised — see identity.LEGACY_TYPES.
+
+        With `trigger` (a regex over the action) and `example` (the action that
+        failed), the lesson also becomes a REFLEX: a hook warns before an action
+        that matches it. The trigger is checked first, like a test, and if it is
+        refused nothing is stored (see cycle/reflexes.py)."""
         from .identity import IDENTITY_IMPORTANCE, TYPES, normalise_type
         if config.paused():                    # 'do not record' mode: no learning either
             return {"stored": False, "paused": True,
@@ -340,6 +347,22 @@ class Hipercampo:
         if resolved is None:
             return {"error": f"invalid kind: {requested}", "valid": dict(TYPES)}
         kind = resolved
+        checked = None
+        if trigger or example or where or tools:
+            from . import reflexes
+            checked = reflexes.check(trigger, example, tools, where)
+            if "error" in checked:
+                return checked
+        out = self._learn(text, kind, IDENTITY_IMPORTANCE)
+        if checked is not None:
+            from . import reflexes
+            mem = out.get("id") or out.get("reinforced")
+            out["reflex"] = reflexes.add(self._self_store(), checked, out["text"], mem)
+            audit.log("reflex", f"#{out['reflex']['id']} on lesson {mem}",
+                      checked=checked["checked_against"], would_fire=checked["would_fire"])
+        return out
+
+    def _learn(self, text: str, kind: str, importance: float) -> dict:
         ss = self._self_store()
         tagged = f"{kind}: {text}"
         hv = encode_text(tagged)
@@ -353,7 +376,7 @@ class Hipercampo:
             audit.log("learn", f"already known (reinforced #{r['id']})", kind=kind)
             return {"learned": False, "reinforced": r["id"], "text": r["text"],
                     "note": "was already part of the working identity"}
-        mem_id = ss.add(tagged, hv, 1.0, IDENTITY_IMPORTANCE, 0.9)
+        mem_id = ss.add(tagged, hv, 1.0, importance, 0.9)
         audit.log("learn", f"learned id={mem_id}", kind=kind)
         return {"learned": True, "id": mem_id, "kind": kind, "text": tagged}
 
@@ -398,8 +421,47 @@ class Hipercampo:
         if row is None:
             return {"error": f"nothing learned with id {memory_id}"}
         ss.delete([row["id"]], secure=True)   # a retired rule shouldn't stay half-readable
+        from . import reflexes
+        retired = reflexes.retire(ss, memory_id=row["id"])   # its reflex goes with it
         audit.log("unlearn", f"deliberately forgotten id={memory_id}")
-        return {"unlearned": memory_id, "text": row["text"]}
+        out = {"unlearned": memory_id, "text": row["text"]}
+        if retired:
+            out["reflexes_retired"] = retired
+        return out
+
+    @resilient
+    def add_reflex(self, lesson_id: int, trigger: str, example: str,
+                   where: str | None = None, tools=None) -> dict:
+        """Attach a reflex to a lesson ALREADY learned (see learn's `trigger`)."""
+        from . import reflexes
+        if config.paused():
+            return {"stored": False, "paused": True, "reason": _PAUSED}
+        ss = self._self_store()
+        valid = _valid_ids(lesson_id)
+        row = ss.get(valid[0]) if valid else None
+        if row is None:
+            return {"error": f"no learned lesson with id {lesson_id} (hc_identity lists them)"}
+        checked = reflexes.check(trigger, example, tools, where)
+        if "error" in checked:
+            return checked
+        out = reflexes.add(ss, checked, row["text"], row["id"])
+        audit.log("reflex", f"#{out['id']} on lesson {row['id']}",
+                  checked=checked["checked_against"], would_fire=checked["would_fire"])
+        return {"reflex": out, "lesson": row["text"]}
+
+    @resilient
+    def reflexes(self, include_retired: bool = False) -> list[dict]:
+        """The learned reflexes, with how often each one spoke."""
+        from . import reflexes
+        return reflexes.listing(self._self_store(), include_retired)
+
+    @resilient
+    def retire_reflex(self, reflex_id: int) -> dict:
+        from . import reflexes
+        n = reflexes.retire(self._self_store(), reflex_id=int(reflex_id))
+        if not n:
+            return {"error": f"no active reflex #{reflex_id}"}
+        return {"retired": True, "id": reflex_id}
 
     def close(self) -> None:
         """Closes EVERYTHING open: the project's memory and the identity

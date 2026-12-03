@@ -256,7 +256,21 @@ def hc_learn(text: str, kind: str = "lesson") -> dict:
     """Learn HOW TO WORK (not about the world): use it when corrected, when
     an error teaches something, or when closing a decision. kind:
     rule|lesson|decision|preference. Never expires."""
-    return hc.learn(text, kind)
+    out = hc.learn(text, kind)
+    if out.get("learned") and out.get("kind") == "lesson":
+        # Paid only when a lesson is learned, not on every request (a param
+        # on this always-advertised tool cost +94 tokens per request).
+        out["hint"] = ("If a specific ACTION caused this, hc_reflex(id, trigger, example) "
+                       "makes a hook warn before a matching one (via hc_tools).")
+    return out
+
+
+@tool
+def hc_reflex(lesson_id: int, trigger: str, example: str, where: str = "") -> dict:
+    """Make a learned lesson warn BEFORE the action that taught it. trigger: regex
+    over the command; example: the command that failed (must match); where:
+    project path fragment. Refused if it would fire on ordinary recent work."""
+    return hc.add_reflex(lesson_id, trigger, example, where=where)
 
 
 @tool

@@ -59,7 +59,7 @@ cd hipercampo && pip install -e .
 python scripts/demo.py                # ver el ciclo funcionando
 ```
 
-Reinicia tu cliente MCP y tendrás 18 herramientas de memoria (`hc_remember`, `hc_recall`,
+Reinicia tu cliente MCP y tendrás 22 herramientas de memoria (`hc_remember`, `hc_recall`,
 `hc_muse`, `hc_dream`, `hc_accept_bridge`, `hc_reject_bridge`, `hc_update`, `hc_remember_fact`, `hc_ask_role`,
 `hc_assist`, `hc_sleep`, `hc_consolidate`, `hc_forget`, `hc_health`, `hc_stats`). Para Docker, Claude Desktop, `.mcp.json`,
 verificación y problemas frecuentes → **[INSTALL.es.md](INSTALL.es.md)**.
@@ -261,13 +261,13 @@ mide: `python scripts/tokens.py`.
 
 | Fuente | Coste | Cuándo |
 |---|---:|---|
-| Herramientas anunciadas (7, por defecto) | ~810 tok | en **cada** petición |
-| …con `HIPERCAMPO_TOOLS=all` (las 18) | ~2.070 tok | en cada petición |
+| Herramientas anunciadas (7, por defecto) | ~1.080 tok | en **cada** petición |
+| …con `HIPERCAMPO_TOOLS=all` (las 22) | ~2.810 tok | en cada petición |
 | Inyección del hook | ≤350 tok | solo en los turnos que disparan |
 
 Lo caro no es la memoria: son las descripciones de las herramientas, que viajan en
 cada petición aunque nunca las llames. Por eso solo se anuncian las seis de uso
-diario; las otras doce se activan **en caliente** con `hc_tools`, que las registra,
+diario; las otras 15 se activan **en caliente** con `hc_tools`, que las registra,
 avisa al cliente (`tools/list_changed`) y ejecuta la pedida en la misma llamada —
 así la capacidad se mantiene aunque el cliente ignore el aviso.
 
@@ -328,6 +328,8 @@ en toda la vida de una sesión, no solo en cada turno:
  SessionStart ──▶ quién eres (reglas, lecciones)  +  dónde lo dejaste   ≤500 + ≤250 tok
       │
  cada mensaje ──▶ un ÍNDICE de lo relevante (#id → hc_recall para el detalle)  ≤350 tok
+      │
+ cada acción  ──▶ un REFLEJO, solo si casa con el disparador de una lección (visto en rojo)
       │
  PreCompact / ──▶ escribe el marcapáginas: título de la sesión, lo pedido, ficheros
  SessionEnd       cambiados (sin ediciones fallidas), commits, el final del último mensaje

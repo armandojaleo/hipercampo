@@ -64,6 +64,8 @@ HERRAMIENTAS = {
     # valores en español, así que quien ya llamaba a la API de Python no se rompe;
     # lo que cambia es el nombre que ve el LLM en la herramienta MCP.
     "hc_learn":         {"text": False, "kind": True},
+    "hc_reflex":        {"lesson_id": False, "trigger": False, "example": False,
+                         "where": True},
     "hc_identity":      {"k": True},
     "hc_unlearn":       {"memory_id": False},
     "hc_health":        {"full": True},

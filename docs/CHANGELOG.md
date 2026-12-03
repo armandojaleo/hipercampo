@@ -61,6 +61,48 @@ All notable changes to this project are documented here. Format loosely based on
   fresh memory, so the global score is 0.723, not the 0.742 quoted before.
 
 ### Added
+- **Reflexes: a lesson that speaks up before the action that taught it.** A lesson
+  in memory waits to be asked, and recall cannot find it from a command: lesson
+  #1599 ("heredocs corrupt backslashes here") was walked into four times in one
+  session the day after it was written, and twice more while building this.
+  `hc_reflex(lesson_id, trigger, example, where)` (on demand, via `hc_tools`)
+  attaches a regular expression over the action; a PreToolUse hook
+  (`hipercampo/reflexhook.py`) checks each Bash/PowerShell command, or the text a
+  Write/Edit puts down, and tells the model the lesson. It never grants or denies
+  a permission; it speaks once per reflex per session (again after 30 minutes);
+  it records a hash of the action, never the action. `hipercampo reflexes` lists
+  them with how often each spoke and retires one; unlearning a lesson retires
+  its reflexes.
+  - **A trigger is accepted like a test**, because the replay that motivated this
+    (104 real sessions, 11,767 actions) showed loose ones are noise: written blind
+    from lessons' text they fired 317 times after their lessons existed, ~6 of
+    them pertinent. It must match `example`, the action that failed; and replayed
+    over the latest saved sessions of the machine it may fire on at most 3% of
+    ordinary actions (the useful heredoc trigger: 2.3% of Bash actions; `git push`
+    for a Forgejo-only lesson: 4.0%). Thin margins both ways; real use decides.
+    `where` (a fragment of the project path) is what a one-repository lesson needs.
+  - **Cost.** Nothing on every request: as parameters of the always-advertised
+    `hc_learn` it measured +94 tokens per request (1074 -> 1168), so it is a tool
+    loaded on demand, and `hc_learn` mentions it only in its answer when a lesson
+    is learned (the 7 announced tools: 1082 tokens before and after, by
+    `scripts/tokens.py`). Per action, the hook is isolated Python that never
+    imports the package (numpy alone is ~400 ms): median 91 ms when it stays
+    quiet and 112 ms when it speaks, on a copy of the real memory, this Windows
+    machine.
+  - On a copy of the real memory, the two reflexes the replay proved were
+    accepted: the heredoc one would have spoken on 62 of the last 3000 commands
+    (2.1%), the `run_tests` one on 7 of 1287 writes (0.5%). The validation also
+    refused the first spelling of the second (`^` without multiline: it could
+    never match inside a file), which is the check doing its job.
+  - `hipercampo hook-install` adds the PreToolUse hook; an install from before
+    this reports itself incomplete, so `enable` offers the upgrade.
+  - Not exported by `hipercampo export` yet.
+- **Schema v10** adds `reflexes` and `reflex_fires`. Its first version used
+  `executescript`, which commits on its own and dropped the savepoint each
+  migration step runs in: a fresh database was fine and a copy of the real v9
+  one refused to open ("no such savepoint"), with the pre-migration copy intact.
+  Caught on that copy before any real memory was touched; a test migrating a v9
+  database with data now guards it.
 - **A hypothesis log: predict before measuring, and be told when an idea was
   already tried.** `hc_predict(claim, because, confidence)` records what you
   expect and answers with `been_here`: earlier predictions of this project that

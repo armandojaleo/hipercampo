@@ -232,6 +232,30 @@ def test_a_stale_backup_does_not_stand_in_for_a_new_one():
     _clean()
 
 
+def test_a_v9_memory_with_data_migrates_to_reflexes():
+    """Step 10 used `executescript`, which COMMITS first and drops the savepoint
+    `migrate` wraps every step in: a fresh database was fine, and the real
+    1,600-memory v9 database failed to open with "no such savepoint"."""
+    _clean()
+    hc = Hipercampo(_DB, namespace="default")
+    hc.remember("a memory that already lived at schema nine", 0.7)
+    hc.close()
+    db = sqlite3.connect(_DB)
+    db.execute("DROP TABLE reflexes")
+    db.execute("DROP TABLE reflex_fires")
+    db.execute("PRAGMA user_version = 9")
+    db.commit(); db.close()
+    hc = Hipercampo(_DB, namespace="default")
+    try:
+        tables = {r[0] for r in hc.store.db.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'")}
+        assert {"reflexes", "reflex_fires"} <= tables, tables
+        assert hc.store.db.execute("PRAGMA user_version").fetchone()[0] == Store_version()
+        assert any("schema nine" in r["text"] for r in hc.store.all(only_active=False))
+    finally:
+        hc.close(); _clean()
+
+
 def test_an_old_kind_index_is_rebuilt():
     """CREATE INDEX IF NOT EXISTS keeps a v0 idx_kind(kind, consolidated)
     forever, so namespace-scoped reads never used it."""
