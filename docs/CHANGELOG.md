@@ -5,6 +5,18 @@ All notable changes to this project are documented here. Format loosely based on
 
 ## [Unreleased]
 
+### Fixed
+- **A small change to a long fact was dropped, and the stale fact reinforced.** The
+  write veto called a text redundant on similarity alone. In a ~35-word sentence,
+  changing the port from 8080 to 8081 scored novelty 0.051 against a 0.06 threshold:
+  `stored: false`, and the OLD 8080 memory got the reinforcement. Removing a "no"
+  scored 0.03, so a reversed decision strengthened the one it reversed. Now a text is
+  redundant only if it also has the same words; a differing token is information.
+  Near-duplicates that slip through are cheap (sleep merges them); a lost write is
+  not. Found by an external review (ChatGPT) and confirmed by measurement; the two
+  regression tests were seen failing first. Recall, abstention and ablation metrics
+  are identical before and after.
+
 ## [0.1.0b19] — 2026-12-02
 
 **In short:** a security and correctness release. A random-jump review with

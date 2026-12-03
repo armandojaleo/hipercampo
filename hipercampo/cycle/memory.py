@@ -419,7 +419,14 @@ class Hipercampo:
         # DOUBLE VETO. 'predictable' is decided using the PRIOR history; only
         # then is it observed (so the current sample doesn't get folded into
         # the distribution judging it).
-        redundant = best_id is not None and novelty < NOVELTY_WRITE_THRESHOLD
+        # Similarity alone cannot call a text redundant: one changed token in a
+        # long sentence (port 8080 -> 8081, a 'no' removed) scores novelty ~0.03-0.05,
+        # under the threshold, and the update was dropped while the STALE memory got
+        # reinforced. A token that differs is information, so redundant also requires
+        # the same words. Near-duplicates that slip through are cheap: sleep merges
+        # them later, while a dropped write is lost for good.
+        redundant = (best_id is not None and novelty < NOVELTY_WRITE_THRESHOLD
+                     and words(text) == words(self.store.get(best_id)["text"]))
         predictable = self.surprise.predictable(surprise)
         if redundant or predictable:
             # reinforce ONLY if redundant (real similarity); if it was only

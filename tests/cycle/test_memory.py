@@ -44,6 +44,33 @@ def test_surprise_does_not_duplicate_known_memory():
     assert hc.stats()["total"] == 1
 
 
+_LONG = ("en produccion el servidor de la api publica escucha en el puerto 8080 detras "
+         "del balanceador nginx con tls terminado en el borde y healthcheck cada diez "
+         "segundos y logs enviados a loki con retencion de treinta dias")
+
+
+def test_small_critical_change_in_long_text_is_not_redundant():
+    """A one-token change (8080 -> 8081) in a long sentence scored novelty 0.051,
+    under the 0.06 threshold: the update was dropped as 'redundant' AND the stale
+    8080 memory was reinforced. A fixed similarity threshold cannot see one token
+    in thirty-five; a differing token is information, so it must be written."""
+    hc = fresh()
+    first = hc.remember(_LONG, 0.7)
+    old_strength = hc.store.get(first["id"])["strength"]
+    r = hc.remember(_LONG.replace("8080", "8081"), 0.7)
+    assert r["stored"] is True, r
+    assert hc.store.get(first["id"])["strength"] == old_strength   # stale fact not reinforced
+    assert "hint" in r                                             # points to hc_update
+
+
+def test_dropping_a_word_is_not_redundant():
+    """Removing a word changes meaning too: 'no' going away flips the decision."""
+    hc = fresh()
+    hc.remember("no " + _LONG, 0.7)
+    r = hc.remember(_LONG, 0.7)
+    assert r["stored"] is True, r
+
+
 def test_surprise_stores_new_memory():
     hc = fresh()
     hc.remember("el servidor de producción está en Frankfurt", 0.7)
