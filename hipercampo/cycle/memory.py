@@ -357,6 +357,24 @@ class Hipercampo:
         audit.log("learn", f"learned id={mem_id}", kind=kind)
         return {"learned": True, "id": mem_id, "kind": kind, "text": tagged}
 
+    # The hypothesis log: see cycle/hypotheses.py ---------------------------
+    def predict(self, claim: str, because: str = "", confidence: float = 0.7) -> dict:
+        """Write down what you EXPECT before measuring it. Returns its id and
+        `been_here`: earlier predictions that look like this one, with what
+        happened to them."""
+        from . import hypotheses
+        return hypotheses.predict(self, claim, because, confidence)
+
+    def outcome(self, prediction_id: int, result: str, what_happened: str = "") -> dict:
+        """Close a prediction: right, wrong or partly, and what was measured."""
+        from . import hypotheses
+        return hypotheses.outcome(self, prediction_id, result, what_happened)
+
+    def calibration(self) -> dict:
+        """How well this project's predictions matched their stated confidence."""
+        from . import hypotheses
+        return hypotheses.calibration(self.store)
+
     @resilient
     def identity(self, k: int = 40) -> dict:
         """WHO AM I WORKING AS: what was learned in past sessions.

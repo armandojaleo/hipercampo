@@ -439,7 +439,9 @@ def test_unadvertised_tools_remain_in_catalog():
     anunciadas = server.CORE | {"hc_tools"}
     assert "hc_dream" in catalogo and "hc_health" in catalogo
     assert not (catalogo & anunciadas), "no puede estar en los dos sitios"
-    assert len(catalogo) == 12, sorted(catalogo)
+    # 12 + hc_predict and hc_outcome (the hypothesis log, 2026-12-03): added on
+    # demand on purpose, so they cost nothing on every request.
+    assert len(catalogo) == 14, sorted(catalogo)
 
 
 def test_hot_activation_registers_and_executes_at_once():

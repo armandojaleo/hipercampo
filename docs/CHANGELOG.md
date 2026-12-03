@@ -61,6 +61,22 @@ All notable changes to this project are documented here. Format loosely based on
   fresh memory, so the global score is 0.723, not the 0.742 quoted before.
 
 ### Added
+- **A hypothesis log: predict before measuring, and be told when an idea was
+  already tried.** `hc_predict(claim, because, confidence)` records what you
+  expect and answers with `been_here`: earlier predictions of this project that
+  look like it, with what happened to them (a warning when one failed).
+  `hc_outcome(id, right|wrong|partly, what_happened)` closes it and returns the
+  calibration: hit rate against stated confidence, Brier score, by confidence
+  band, and how many are still open. Each prediction is also a memory, so recall
+  and the hook find it, and its outcome supersedes it. Why: in one day three
+  predictions about this engine were wrong, and a conclusion from September was
+  re-derived from scratch because nothing said "you have been here". The two
+  tools are on demand (`hc_tools`), so they add nothing to every request; the MCP
+  instructions mention them in one line. The "same idea" threshold (0.60) was
+  measured on pairs of real hypotheses: related 0.62-0.76, unrelated 0.51-0.54.
+  Not exported by `hipercampo export` yet.
+- **Schema v9** adds the `predictions` table. A copy is made first, next to the
+  database, as `<db>.bak-v8` (checked on a copy of a real 1,594-memory database).
 - **Recall notices two answers to the same question.** An agent that only calls
   `remember` piles up "orion listens on 8080" and, months later, "... 8081". The
   question tells which word is the subject: both memories contain what it asks

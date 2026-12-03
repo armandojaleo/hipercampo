@@ -122,7 +122,7 @@ class Store:
             tables = {r[0] for r in self.db.execute(
                 "SELECT name FROM sqlite_master WHERE type='table'")}
             missing = {"memories", "links", "facts", "meta",
-                      "surprise_counts", "surprise_history"} - tables
+                      "surprise_counts", "surprise_history", "predictions"} - tables
             info["schema"] = "ok" if not missing else f"missing tables: {sorted(missing)}"
         except Exception as e:
             info["schema"] = f"ERROR: {e}"

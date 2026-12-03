@@ -74,6 +74,18 @@ CREATE TABLE IF NOT EXISTS surprise_history (
     namespace TEXT NOT NULL,
     score     REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS predictions (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    namespace   TEXT NOT NULL,
+    created     REAL NOT NULL,
+    claim       TEXT NOT NULL,
+    because     TEXT NOT NULL DEFAULT '',
+    confidence  REAL NOT NULL,
+    status      TEXT NOT NULL DEFAULT 'open',   -- open | right | partly | wrong
+    outcome     TEXT,
+    resolved_at REAL,
+    memory_id   INTEGER                         -- the memory that tells it
+);
 """
 
 # Indexes are SEPARATE and created AFTER migrating: on an old DB the columns
@@ -85,6 +97,7 @@ CREATE INDEX IF NOT EXISTS idx_links_ns ON links(namespace);
 CREATE INDEX IF NOT EXISTS idx_facts_ns ON facts(namespace);
 CREATE INDEX IF NOT EXISTS idx_surprise_history_ns ON surprise_history(namespace, id);
 CREATE INDEX IF NOT EXISTS idx_vivos ON memories(namespace, strength DESC, last_access DESC);
+CREATE INDEX IF NOT EXISTS idx_predictions_ns ON predictions(namespace, status);
 """
 
 
@@ -176,6 +189,20 @@ def _m007_persistent_surprise(db):
     )
 
 
+def _m009_predictions(db):
+    """The hypothesis log (cycle/hypotheses.py). A table of its own: confidence,
+    status and outcome are what calibration is computed from, and parsing them
+    back out of memory text would be the kind of seam that breaks silently."""
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS predictions ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, namespace TEXT NOT NULL, "
+        "created REAL NOT NULL, claim TEXT NOT NULL, "
+        "because TEXT NOT NULL DEFAULT '', confidence REAL NOT NULL, "
+        "status TEXT NOT NULL DEFAULT 'open', outcome TEXT, resolved_at REAL, "
+        "memory_id INTEGER)"
+    )
+
+
 STEPS = [
     (1, "confidence_and_supersede", _m001_confidence_and_supersede),
     (2, "namespaces", _m002_namespaces),
@@ -185,8 +212,9 @@ STEPS = [
     (6, "rewrite_old_rows", _m006_rewrite_old_rows),
     (7, "persistent_surprise", _m007_persistent_surprise),
     (8, "namespaced_kind_index", _m008_namespaced_kind_index),
+    (9, "predictions", _m009_predictions),
 ]
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 # Columns that SCHEMA creates from scratch: if they're ALL present, the DB
 # was already born up to date.
@@ -196,6 +224,8 @@ CURRENT_COLUMNS = {
     "facts": {"valid_from", "valid_to", "supersedes", "source"},
     "surprise_counts": {"namespace", "context", "token", "count"},
     "surprise_history": {"id", "namespace", "score"},
+    "predictions": {"id", "namespace", "created", "claim", "because", "confidence",
+                    "status", "outcome", "resolved_at", "memory_id"},
 }
 
 

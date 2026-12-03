@@ -72,6 +72,10 @@ HERRAMIENTAS = {
     # anuncian de entrada para no gastar tokens en cada petición. Las 18 de arriba
     # siguen existiendo con la misma firma; lo que cambia es CUÁNDO se anuncian.
     "hc_tools":         {"name": True, "args": True},
+    # Added, replace nothing: the hypothesis log (cycle/hypotheses.py). On demand
+    # through hc_tools, so they add no tokens to every request.
+    "hc_predict":       {"claim": False, "because": True, "confidence": True},
+    "hc_outcome":       {"prediction_id": False, "result": False, "what_happened": True},
 }
 
 
