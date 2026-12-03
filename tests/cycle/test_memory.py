@@ -115,6 +115,57 @@ def test_usage_history_does_not_outrank_a_better_match():
     assert hits[0]["id"] == right, [h["text"] for h in hits]
 
 
+def _aged(hc, mem_id, days):
+    hc.store.db.execute("UPDATE memories SET created = created - ? WHERE id = ?",
+                        (days * 86400, mem_id))
+
+
+def _context(hc, n=24):
+    for i in range(n):        # a memory big enough for words to be common or rare
+        hc.remember(f"nota {i}: revisada la cola de trabajos del lote {i * 7}", 0.3)
+
+
+def test_recall_prefers_the_newer_of_two_answers_to_the_same_question():
+    """An agent that only calls remember piles up 'orion listens on 8080' and,
+    months later, '... 8081'. Both answer '¿en qué puerto escucha orion?' and
+    differ only where the question does not look: the same question with two
+    answers. On a simulated 12-month project the stale one came first for 35% of
+    questions (0.40 accuracy against 0.72 for an agent that calls update)."""
+    hc = fresh()
+    _context(hc)
+    old = hc.remember("el servicio orion escucha en el puerto 8080", 0.6)["id"]
+    new = hc.remember("el servicio orion escucha en el puerto 8081", 0.6)["id"]
+    _aged(hc, old, 90)
+    hits = hc.recall("¿en qué puerto escucha orion?", k=3, on_abstain="candidates")
+    assert hits[0]["id"] == new, [h["text"] for h in hits]
+    stale = next(h for h in hits if h["id"] == old)
+    assert stale.get("possibly_outdated_by") == new, stale
+
+
+def test_two_subjects_are_not_two_answers():
+    """The token the question names is the subject: 'orion' vs 'lince' with the
+    same owner are two facts, and the older is not outdated by the newer."""
+    hc = fresh()
+    _context(hc)
+    a = hc.remember("la persona responsable de orion es marta", 0.6)["id"]
+    hc.remember("la persona responsable de lince es marta", 0.6)
+    _aged(hc, a, 90)
+    hits = hc.recall("¿quién es la persona responsable de orion?", k=3,
+                     on_abstain="candidates")
+    assert hits[0]["id"] == a
+    assert all("possibly_outdated_by" not in h for h in hits), hits
+
+
+def test_a_question_without_a_subject_flags_nothing():
+    hc = fresh()
+    _context(hc)
+    a = hc.remember("el servicio orion escucha en el puerto 8080", 0.6)["id"]
+    hc.remember("el servicio atlas escucha en el puerto 9000", 0.6)
+    _aged(hc, a, 90)
+    hits = hc.recall("¿en qué puerto escucha el servicio?", k=3, on_abstain="candidates")
+    assert all("possibly_outdated_by" not in h for h in hits), hits
+
+
 def test_surprise_stores_new_memory():
     hc = fresh()
     hc.remember("el servidor de producción está en Frankfurt", 0.7)

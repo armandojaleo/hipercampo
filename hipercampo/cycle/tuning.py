@@ -28,6 +28,12 @@ SURPRISE_WRITE_THRESHOLD = 0.05  # below -> the model already predicted it, triv
 PREDICTABLE_VETO_BELOW = 0.5
 SUPERSEDE_HINT_SIMILARITY = 0.72 # above -> we hint at a possible update
 SUPERSEDED_RECALL_PENALTY = 0.2  # how much a superseded memory is demoted on recall
+# Two retrieved memories that answer the same question differently (see
+# _same_question_conflicts): the older is demoted, and flagged, not hidden.
+OUTDATED_RECALL_PENALTY = 0.5
+CONFLICT_WINDOW = 10        # how many top candidates are compared pairwise
+CONFLICT_MAX_SWAP = int(os.environ.get("HIPERCAMPO_CONFLICT_MAX_SWAP", "1"))
+CONFLICT_MIN_OVERLAP = float(os.environ.get("HIPERCAMPO_CONFLICT_MIN_OVERLAP", "0.5"))
 # CALIBRATED with scripts/calibrate.py on N=500 (30 positive queries, 30 unrelated).
 # MIN_RECALL_SCORE turned out to be INERT: moving it from 0.03 to 0.08 changes the
 # global MRR <=0.002 and the false-recall rate NOT AT ALL. Left where it was because

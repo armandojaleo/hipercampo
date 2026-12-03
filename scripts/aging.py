@@ -286,6 +286,9 @@ _DEFAULTS = {"GATE_ENABLED": memory.GATE_ENABLED,
 # --- measurement ---------------------------------------------------------------
 
 def checkpoint(world, now, timeline, incidents, services):
+    by_text = {statement(s_, a_, v_): (s_, a_) for (s_, a_), vals in timeline.items()
+               for _, v_ in vals}
+    flags = {"right": 0, "wrong": 0}
     out = {"facts": {"lexical": [], "paraphrase": []}, "incidents_recent": [],
            "incidents_old": [], "absent_confident": [], "answer_confident": [],
            "tokens_confident": [], "latency_ms": []}
@@ -296,6 +299,13 @@ def checkpoint(world, now, timeline, incidents, services):
         out["latency_ms"].append((time.perf_counter() - t0) * 1000)
         out["tokens_confident"].append(
             estimate_tokens(" ".join(h["text"] for h in hits)) if confident else 0)
+        for h in hits:                          # "the same question, two answers" flags
+            newer = h.get("possibly_outdated_by")
+            if newer is not None:
+                other = world.hc.store.get(newer)
+                same = (other is not None and by_text.get(h["text"]) is not None
+                        and by_text.get(h["text"]) == by_text.get(other["text"]))
+                flags["right" if same else "wrong"] += 1
         return hits, confident
 
     for (s, attr), values in timeline.items():
@@ -326,7 +336,9 @@ def checkpoint(world, now, timeline, incidents, services):
         for attr in ATTRS:
             _, confident = ask(ATTRS[attr][1][0].format(s=g))
             out["absent_confident"].append(confident)
-    return summarize(out, world.footprint())
+    res = summarize(out, world.footprint())
+    res["outdated_flags_right"], res["outdated_flags_wrong"] = flags["right"], flags["wrong"]
+    return res
 
 
 def _rate(xs):
@@ -416,6 +428,8 @@ ROWS = [("fact_correct", "current fact, top-1", "↑"),
         ("confident_precision", "right when it answers", "↑"),
         ("confident_coverage", "answers known questions", "↑"),
         ("absent_answered", "answers UNKNOWN questions", "↓"),
+        ("outdated_flags_right", "'outdated' flags, right", "↑"),
+        ("outdated_flags_wrong", "'outdated' flags, WRONG", "↓"),
         ("tokens_mean", "context tokens / question", "↓"),
         ("latency_p50_ms", "latency p50 ms", "↓"),
         ("awake", "awake memories", ""),

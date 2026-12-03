@@ -45,7 +45,8 @@ from .tuning import (
     NOISE_MIN_N, GATE_ENABLED, REINFORCE_MIN_SCORE, UPDATE_MIN_SIMILARITY,
     LINK_SIMILARITY, ENTITY_LINK_WEIGHT, ENTITY_MAX_DF, RELINK_MIN_MEMORIES,
     NAV_WRITE_NEIGHBORS, NAV_WRITE_MIN_MEMORIES, CONSOLIDATE_SIMILARITY,
-    CONSOLIDATE_COMMON_SHARE, CONSOLIDATE_RARITY_MIN,
+    CONSOLIDATE_COMMON_SHARE, CONSOLIDATE_RARITY_MIN, CONFLICT_WINDOW,
+    CONFLICT_MAX_SWAP, CONFLICT_MIN_OVERLAP, OUTDATED_RECALL_PENALTY,
     DECAY_HALF_LIFE_DAYS, FORGET_STRENGTH_FLOOR, RETENTION_FLOOR, UTILITY_CAP,
     DREAM_LOW, DREAM_HIGH, DREAM_IDEAL, MIN_MUSE_GAIN, MUSE_DORMANT_FLOOR,
     MAX_TEXT_LEN, MAX_MEMORIES, REDACT_SECRETS, AUTOSLEEP_EVERY,
@@ -131,6 +132,59 @@ def _same_subject_rule(rows: list):
         return not any(specific(t, i, j) for t in toks[i] ^ toks[j])
 
     return compatible
+
+
+def _same_question_conflicts(query: str, scored: list) -> dict[int, int]:
+    """{older_id: newer_id} for retrieved pairs that answer the SAME question
+    differently.
+
+    An agent that only calls remember piles up 'orion listens on 8080' and,
+    months later, '... 8081'. Nothing in the text says which word is the subject
+    and which the value, but the QUESTION does: both memories contain what it
+    asks about (orion, port) and differ only where it does not look (8080/8081).
+    Two answers to one question; the newer is the better bet. The older is
+    demoted and flagged, not hidden: a restated old fact is also newer.
+
+    A pair counts when the two
+      - contain exactly the same query words, and every query word that ANY
+        candidate contains (asked about marea, two incidents of boreal and garza
+        are not two answers: they were flagged until this rule, measured);
+      - each have words the other lacks, none of them in the query, at most
+        CONFLICT_MAX_SWAP per side. One is a value swap. Two also catches
+        'postgres 14' -> 'sqlite 3' (+3% on scripts/aging.py) but, on a question
+        naming no subject, takes 'orion 8080' vs 'atlas 9000' for one fact;
+      - share most of their words (Jaccard >= CONFLICT_MIN_OVERLAP).
+    Measured on scripts/aging.py, an agent that never calls update, month 12:
+    current facts 0.40 -> 0.61, stale answers 0.35 -> 0.13, wrong flags 0.
+    Known blind spot (seen): a question that names no subject, over two
+    subjects with the SAME value ('who is responsible?' with orion -> marta and
+    lince -> marta), flags one of them. The note only says it may have been
+    replaced, and for an ambiguous question the cost is the order.
+    """
+    q = words(query)
+    if not q or len(scored) < 2:
+        return {}
+    cand = [(r, words(r["text"])) for _, _, r, _ in scored]
+    answerable = set().union(*(q & c for _, c in cand))
+    out: dict[int, int] = {}
+    for i in range(len(cand)):
+        ra, a = cand[i]
+        for j in range(i + 1, len(cand)):
+            rb, b = cand[j]
+            if (q & a) != answerable or (q & b) != answerable:
+                continue
+            da, db = a - b, b - a
+            if not da or not db or (da | db) & q:
+                continue
+            if len(da) > CONFLICT_MAX_SWAP or len(db) > CONFLICT_MAX_SWAP:
+                continue
+            if len(a & b) / len(a | b) < CONFLICT_MIN_OVERLAP:
+                continue
+            old, new = (ra, rb) if ra["created"] < rb["created"] else (rb, ra)
+            if old["created"] == new["created"]:
+                continue
+            out.setdefault(old["id"], new["id"])
+    return out
 
 
 def _clip01(x: float) -> float:
@@ -885,6 +939,14 @@ class Hipercampo:
             }))
 
         scored.sort(key=lambda t: t[0], reverse=True)
+        # Two answers to the same question: the older one steps back.
+        outdated = _same_question_conflicts(query, scored[:CONFLICT_WINDOW])
+        if outdated:
+            for n, (score, act, r, comp) in enumerate(scored):
+                if r["id"] in outdated:
+                    comp = dict(comp, outdated_factor=OUTDATED_RECALL_PENALTY)
+                    scored[n] = (score * OUTDATED_RECALL_PENALTY, act, r, comp)
+            scored.sort(key=lambda t: t[0], reverse=True)
 
         # ABSTENTION through TWO gates, because neither works alone (measured):
         #  a) ABSOLUTE FLOOR. Faced with an unrelated query, ALL activations
@@ -962,6 +1024,11 @@ class Hipercampo:
                 item["low_confidence"] = True
                 item["note"] = ("Below the answer threshold: a candidate, not an "
                                 "answer. Use it only if it actually answers.")
+            if r["id"] in outdated:
+                item["possibly_outdated_by"] = outdated[r["id"]]
+                item["outdated_note"] = (
+                    f"#{outdated[r['id']]} is newer and answers the same question "
+                    "differently. If it replaced this, run hc_update.")
             if recall_mode != "scan":
                 item["recall_mode"] = recall_mode
                 item["visited"] = nav_visits

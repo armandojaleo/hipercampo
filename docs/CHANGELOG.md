@@ -60,6 +60,18 @@ All notable changes to this project are documented here. Format loosely based on
   MRR 0.225 that way and 0.170 when asked first. Each phase now starts from a
   fresh memory, so the global score is 0.723, not the 0.742 quoted before.
 
+### Added
+- **Recall notices two answers to the same question.** An agent that only calls
+  `remember` piles up "orion listens on 8080" and, months later, "... 8081". The
+  question tells which word is the subject: both memories contain what it asks
+  about and differ only where it does not look. The older one is demoted and
+  comes back with `possibly_outdated_by` and a note pointing to `hc_update`; it
+  is flagged, not hidden. On `scripts/aging.py`, for an agent that never calls
+  update, month 12: current facts 0.40 → 0.61, stale answers 0.35 → 0.13, and 0
+  wrong flags over 3 seeds (the bench now counts right and wrong flags). Known
+  blind spot, stated in the code: a question naming no subject, over two
+  subjects with the same value, flags one of them.
+
 ### Changed
 - **Consolidation only folds the same thing said again.** It grouped by shape:
   "lumen listens on port 9128" with "atlas listens on port 8477", and the group
