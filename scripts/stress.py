@@ -105,8 +105,7 @@ def evaluate(hc, cases, category):
 
 
 def load_memory():
-    Path("data/_stress.db").unlink(missing_ok=True)
-    hc = Hipercampo("data/_stress.db")
+    hc = Hipercampo(":memory:")
     for fact, _ in CASES:
         hc.remember(fact, 0.6)
     for distractor in DISTRACTORS:
@@ -126,11 +125,15 @@ if __name__ == "__main__":
     print(f"{'category':10} {'hit@1':>7} {'MRR':>7}")
     print("-" * 26)
     total_mrr = 0.0
+    # A FRESH memory per category. Recall reinforces what it returns, so asking
+    # the keyword questions first used to strengthen the right answers before
+    # the synonym phase: synonyms read MRR 0.225 that way and 0.170 when asked
+    # first (2026-12-03). Each phase now starts from the same state.
     for cat in ("keyword", "typo", "synonym"):
+        hc = load_memory()
         r = evaluate(hc, CASES, cat)
+        hc.close()
         total_mrr += r["MRR"]
         print(f"{cat:10} {r['hit@1']:>7.2f} {r['MRR']:>7.3f}")
     print("-" * 26)
     print(f"{'GLOBAL':10} {'':>7} {total_mrr / 3:>7.3f}")
-    hc.store.close()
-    Path("data/_stress.db").unlink(missing_ok=True)

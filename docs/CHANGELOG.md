@@ -47,6 +47,26 @@ All notable changes to this project are documented here. Format loosely based on
   0 on every run. It now counts the real reason, fails if the filter rejects
   nothing, and fails if it drops any fact marked important (seen failing on the
   old engine).
+- **A wrong answer kept winning, because recall reinforced it.** Recall strengthens
+  what it returns, forgetting decays what nobody asks for, and strength could move
+  a score by 39% while the one word telling "orion" from "jade" is worth ~8%. On a
+  simulated 12-month project, "the owner of jade is raul" answered the owner
+  question for 39 of 96 services. Strength no longer weighs in ranking
+  (`STRENGTH_RANK_WEIGHT`, 0.3 → 0): usage decides what is kept, content decides
+  what answers. Lexical fact questions 0.458 → 1.0 and incidents 0.65 → 1.0 on
+  `scripts/aging.py` with forgetting on. No other benchmark moves.
+- **`scripts/stress.py` leaked between its phases.** The keyword questions
+  reinforced the right answers before the synonym phase asked: synonyms read
+  MRR 0.225 that way and 0.170 when asked first. Each phase now starts from a
+  fresh memory, so the global score is 0.723, not the 0.742 quoted before.
+
+### Added
+- **`scripts/aging.py`: the four questions on one stream.** A project played out
+  over simulated months (facts that change, routine chatter, rare incidents) and
+  fed to worlds that differ only in their memory: BM25, hipercampo with its
+  cognition off, as shipped with a careless or a diligent agent, and ablations
+  that switch consolidation, forgetting and recall reinforcement one at a time.
+  The three fixes above were found by it.
 
 ## [0.1.0b19] — 2026-12-02
 

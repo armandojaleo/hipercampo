@@ -108,6 +108,16 @@ ENTITY_MAX_DF = 3
 RELINK_MIN_MEMORIES = 30
 NAV_WRITE_NEIGHBORS = 4           # incremental knn per write (map, not evidence)
 NAV_WRITE_MIN_MEMORIES = 6        # before this, don't close small creative wedges
+# How much reinforcement can move a recall score: 1 - W at strength 0, 1 at 3.
+# It was 0.3 (a 39% swing) while one distinguishing word is worth ~8% of
+# similarity: recall reinforces what it returns, forgetting decays what nobody
+# asks for, so one wrong answer kept winning the question for other subjects.
+# Measured on scripts/aging.py (12 simulated months, forgetting on): lexical fact
+# questions 0.458 -> 1.0, incidents 0.65 -> 1.0, with W = 0.1, 0.05 or 0. No
+# benchmark improves with W > 0 once stress.py's phase-order leak is removed.
+# Usage still decides what is KEPT (forget reads strength); content decides what
+# ANSWERS. Kept as a knob so the claim stays testable.
+STRENGTH_RANK_WEIGHT = float(os.environ.get("HIPERCAMPO_STRENGTH_WEIGHT", "0.0"))
 CONSOLIDATE_SIMILARITY = 0.60    # fuse episodes this similar
 DECAY_HALF_LIFE_DAYS = 14.0      # rate at which unreinforced strength fades
 FORGET_STRENGTH_FLOOR = 0.15     # below this and unused -> pruning candidate

@@ -49,7 +49,8 @@ been seen RED against the old code, and the checker needs checking too.
 - ✅ **Publishing:** `v0.1.0b13` released through Trusted Publishing with attestations
   and an independent installation smoke test from PyPI.
 - 🟡 **Semantic quality:** the synthetic benchmark identifies synonyms as the next
-  bottleneck (overall lexical score ~0.742).
+  bottleneck (overall lexical score 0.723; it read 0.742 while its phases leaked
+  reinforcement into each other, fixed 2026-12-03).
 
 ### Next stretch
 

@@ -37,7 +37,8 @@ from ..core.vsa import bundle, similarity_batch, similarity_pairs
 from .resilience import resilient
 from .tuning import (
     ATOMIZE_ON_REMEMBER, ATOMIZE_MIN_LEN, ATOMIZE_MIN_ATOMS,
-    NOVELTY_WRITE_THRESHOLD, PREDICTABLE_VETO_BELOW, SUPERSEDE_HINT_SIMILARITY, SUPERSEDED_RECALL_PENALTY,
+    NOVELTY_WRITE_THRESHOLD, PREDICTABLE_VETO_BELOW, STRENGTH_RANK_WEIGHT,
+    SUPERSEDE_HINT_SIMILARITY, SUPERSEDED_RECALL_PENALTY,
     MIN_RECALL_SCORE, ANSWER_MIN_SCORE, RECALL_Z, ANSWER_MIN_SCORE_SEM, RECALL_Z_SEM,
     NOISE_MIN_N, GATE_ENABLED, REINFORCE_MIN_SCORE, UPDATE_MIN_SIMILARITY,
     LINK_SIMILARITY, ENTITY_LINK_WEIGHT, ENTITY_MAX_DF, RELINK_MIN_MEMORIES,
@@ -820,7 +821,8 @@ class Hipercampo:
         scored = []
         for mid, act in activation.items():
             r = by_id[mid]
-            strength_factor = 0.7 + 0.3 * min(r["strength"], 3.0) / 3.0
+            strength_factor = (1.0 - STRENGTH_RANK_WEIGHT
+                               + STRENGTH_RANK_WEIGHT * min(r["strength"], 3.0) / 3.0)
             score = act * strength_factor
             confidence_factor = 0.6 + 0.4 * r["confidence"]
             score *= confidence_factor    # CONFIDENCE weighs into the ranking

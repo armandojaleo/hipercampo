@@ -99,6 +99,22 @@ def test_predictable_routine_is_still_filtered_when_marked_minor():
     assert any(r.get("reason") == "predictable" for r in results)
 
 
+def test_usage_history_does_not_outrank_a_better_match():
+    """Recall reinforced whatever it returned, and the strength factor (0.7..1.0)
+    could move a score by 39%, while the one word telling 'orion' from 'jade' is
+    worth 7.7%. On a simulated 12-month project a single owner fact, once returned
+    by mistake, kept winning the question for every other service: 39 of 96
+    lexical questions. Usage decides what is KEPT; content decides what ANSWERS."""
+    hc = fresh()
+    right = hc.remember("la persona responsable de orion es marta", 0.7)["id"]
+    wrong = hc.remember("la persona responsable de jade es raul", 0.7)["id"]
+    hc.store.db.execute("UPDATE memories SET strength=3.0 WHERE id=?", (wrong,))
+    hc.store.db.execute("UPDATE memories SET strength=0.1 WHERE id=?", (right,))
+    hits = hc.recall("¿quién es la persona responsable de orion?", k=2,
+                     on_abstain="candidates")
+    assert hits[0]["id"] == right, [h["text"] for h in hits]
+
+
 def test_surprise_stores_new_memory():
     hc = fresh()
     hc.remember("el servidor de producción está en Frankfurt", 0.7)
