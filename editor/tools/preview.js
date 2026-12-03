@@ -32,7 +32,7 @@ const N = (id, text, kind, ns, imp, conf, str, days, uses, extra) =>
     strength: str, last_access: now - days * 86400, access_count: uses }, extra || {});
 const SAMPLE = {
   nodes: [
-    N(1, "The payment API key starts with demo_9f", "episodic", "app", 0.9, 0.95, 0.8, 0.04, 4),
+    N(1, "The payment service retries webhooks three times", "episodic", "app", 0.9, 0.95, 0.8, 0.04, 4),
     N(2, "Production server is hosted in Frankfurt", "semantic", "app", 0.7, 0.9, 0.6, 1, 9, { consolidated: 1 }),
     N(3, "Analytics DB is a ClickHouse in the east region", "semantic", "infra", 0.6, 0.8, 0.5, 2, 3),
     N(4, "Old note: the server used to be in Dublin", "episodic", "app", 0.4, 0.5, 0.2, 30, 1, { superseded: 1 }),

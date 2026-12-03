@@ -52,5 +52,8 @@ npx @vscode/vsce package
 ## Presentación antes de publicar
 
 - El icono 128×128 y `galleryBanner` ya están integrados en `package.json`.
-- El README incluye capturas actuales del Mapa y la Lista en tema oscuro.
+- Las capturas del README (inglés y español, oscuro y claro) se regeneran con
+  `npm run screenshots` a partir de los datos inventados de `tools/showcase.js`; hazlo cada
+  vez que cambie el aspecto del visor. Se enlazan por URL desde `main`, así que no van
+  dentro del `.vsix`.
 - Revisar `LICENSE` (MIT del repo) y `repository` en `package.json`.

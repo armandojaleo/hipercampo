@@ -98,7 +98,7 @@
       sMcpDesconocida: "(no legible en este sistema)",
       ideasCargando: "Buscando ideas (puentes entre recuerdos)…",
       ideasVacio: "Sin ideas nuevas por ahora. El sueño propone puentes cuando dos recuerdos comparten un asociado común pero no están conectados; con poca memoria aún no hay qué cruzar.",
-      ideasIntro: "Conexiones que la memoria descubrió SOLA entre recuerdos lejanos: dos notas que no guardaste juntas pero que comparten un 'puente' común. Son pistas para ideas nuevas (💡), no verdades — no se graban. En cada una: los dos recuerdos y el puente que los enlaza.",
+      ideasIntro: "Conexiones que la memoria descubrió SOLA entre recuerdos lejanos: dos notas que no guardaste juntas pero que comparten un 'puente' común. Son pistas para ideas nuevas, no verdades — no se graban. En cada una: los dos recuerdos y el puente que los enlaza.",
       ideasVia: "ambos evocan",
       ideasHipotesis: (a, b, via) => `«${a}» y «${b}» quizá se relacionan`,
       ideasSim: "afinidad",
@@ -698,8 +698,10 @@
       (m.last_access != null ? metricText(L.mVistoL, L.mVistoTit, fecha(m.last_access)) : "")]
       .filter(Boolean).join("");
     el.innerHTML =
-      `<div class="head"><span class="id">#${m.id}</span>`
-      + `<span class="badge">${esc(kindLabel(m.kind))}</span>${ns}${flags}${score}${route}`
+      // Labels wrap inside .meta; the actions keep the top-right corner instead of
+      // dropping to a row of their own when a card carries one badge too many.
+      `<div class="head"><span class="meta"><span class="id">#${m.id}</span>`
+      + `<span class="badge">${esc(kindLabel(m.kind))}</span>${ns}${flags}${score}${route}</span>`
       + `<span class="actions">`
       + actBtn("muse", "bulb", L.actMuse)
       + actBtn("move", "move", L.actMove)

@@ -9,6 +9,14 @@ explícita que pasa por el propio CLI con confirmación.
 
 [Read in English](README.md).
 
+![En la barra lateral: la lista de recuerdos de este proyecto, los hechos estructurados con su historia y la salud de la base de datos y de los servidores MCP](https://raw.githubusercontent.com/armandojaleo/hipercampo/main/editor/media/screenshots/sidebar-dark-es.png)
+
+![El mapa: recuerdos coloreados por estado cognitivo, con uno abierto y sus acciones](https://raw.githubusercontent.com/armandojaleo/hipercampo/main/editor/media/screenshots/map-dark-es.png)
+
+![En tema claro: la lista, las ideas que la memoria propuso sola y la factura de tokens](https://raw.githubusercontent.com/armandojaleo/hipercampo/main/editor/media/screenshots/sidebar-light-es.png)
+
+*Capturas reales del visor con datos de ejemplo inventados; ver `tools/screenshots.js`.*
+
 ## Cómo abrirlo
 
 - Botón **🗄 Hipercampo** en la **barra de estado** (abajo) → abre el panel ancho a un lado.

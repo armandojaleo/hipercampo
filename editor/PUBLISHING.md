@@ -63,5 +63,7 @@ Install the resulting file through **Extensions → … → Install from VSIX…
 an English and Spanish VS Code profile before creating the release tag.
 
 The Marketplace icon is `media/icon.png` (128×128), the Activity Bar uses the
-theme-aware monochrome `media/brain.svg`, and current dark-theme Map/List screenshots
-are included in the Marketplace README.
+theme-aware monochrome `media/brain.svg`. The README screenshots (English and Spanish,
+dark and light) are regenerated with `npm run screenshots` from invented sample data in
+`tools/showcase.js`; do it whenever the viewer's look changes. They are linked by URL
+from `main`, so they are not packed into the `.vsix`.

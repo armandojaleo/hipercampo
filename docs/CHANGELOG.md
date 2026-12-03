@@ -5,6 +5,23 @@ All notable changes to this project are documented here. Format loosely based on
 
 ## [Unreleased]
 
+### Changed — viewer (extension v0.9.26): screenshots that show what it is
+- **New README screenshots, in English and in Spanish.** The previous ones led with a
+  sample memory reading "The payment API key starts with demo_9f" — a stored secret as
+  the showcase of a memory that redacts secrets — and were a 1200px page with half the
+  width empty, showing only List and Map. Now: three side-bar panels on dark (List,
+  Facts with a closed fact, Status), the Map in a wide panel with a memory open, and
+  three side-bar panels on light (List, Ideas, Tokens). The Spanish README had no
+  images; it has its own now.
+- They are real renders of the viewer fed invented data (`tools/showcase.js`), and the
+  README says so under them. `npm run screenshots` regenerates all six.
+- The screenshots are no longer packed into the `.vsix` (about 2 MB): the READMEs link
+  them by URL. The sample memory in the test data no longer reads like a key.
+- Fixed, found in those screenshots: on a card with one badge too many, the action
+  icons dropped to a row of their own and left a gap; they now keep the top-right
+  corner and the badges wrap. The Spanish Ideas intro still carried a "(💡)" left over
+  from the emoji icons.
+
 ### Fixed
 - **A small change to a long fact was dropped, and the stale fact reinforced.** The
   write veto called a text redundant on similarity alone. In a ~35-word sentence,

@@ -260,7 +260,9 @@ main { flex: 1; position: relative; overflow: hidden; }
 .card.dormant { opacity: .7; }
 .card.superseded .text { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 70%, transparent); }
 
-.card .head { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; font-size: var(--fs-sm); color: var(--muted); min-height: var(--h); }
+.card .head { display: flex; gap: 6px; align-items: flex-start; margin-bottom: 4px; font-size: var(--fs-sm); color: var(--muted); min-height: var(--h); }
+.card .head .meta { flex: 1 1 auto; min-width: 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; min-height: var(--h); }
+.card .head .actions { flex: none; }
 .id { font-variant-numeric: tabular-nums; }
 .badge {
   display: inline-flex; align-items: center; height: 18px;

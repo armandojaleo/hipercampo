@@ -9,11 +9,13 @@ enforces contexts, migrations and isolation.
 The extension follows the language configured in VS Code. English is the fallback and
 Spanish is fully localized. [Leer en español](README.es.md).
 
-![The associative graph, colored by cognitive state](https://raw.githubusercontent.com/armandojaleo/hipercampo/main/editor/media/screenshots/map-dark.png)
+![In the side bar: the list of this project's memories, structured facts with their history, and the health of the database and MCP servers](https://raw.githubusercontent.com/armandojaleo/hipercampo/main/editor/media/screenshots/sidebar-dark-en.png)
 
-![The memory list with importance, reliability, strength and uses](https://raw.githubusercontent.com/armandojaleo/hipercampo/main/editor/media/screenshots/list-dark.png)
+![The map: memories colored by cognitive state, with one memory open and its actions](https://raw.githubusercontent.com/armandojaleo/hipercampo/main/editor/media/screenshots/map-dark-en.png)
 
-![The same list on a light theme](https://raw.githubusercontent.com/armandojaleo/hipercampo/main/editor/media/screenshots/list-light.png)
+![On a light theme: the list, ideas the memory proposed by itself, and the token bill](https://raw.githubusercontent.com/armandojaleo/hipercampo/main/editor/media/screenshots/sidebar-light-en.png)
+
+*Real renders of the viewer with invented sample data; see `tools/screenshots.js`.*
 
 It follows your VS Code theme — light, dark or high contrast — and switches with it live.
 It is built for the side bar first: at about 300px every view stays reachable (the tabs
