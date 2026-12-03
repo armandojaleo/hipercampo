@@ -158,7 +158,8 @@ def outcome(hc, prediction_id: int, result: str, what_happened: str = "") -> dic
     else:
         hc.remember(text, 0.8, 0.9)
     audit.log("outcome", f"#{pid} {status}")
-    out = {"resolved": True, "id": pid, "status": status, "calibration": calibration(store)}
+    out = {"resolved": True, "id": pid, "claim": row["claim"], "status": status,
+           "calibration": calibration(store)}
     if status != "right":
         out["hint"] = ("If this taught a rule worth keeping, hc_learn it: the next "
                        "similar idea will be shown this outcome either way.")

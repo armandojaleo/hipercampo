@@ -215,6 +215,37 @@ def test_facts_have_every_key_the_viewer_reads():
         f"emitted: {sorted(facts[0])}")
 
 
+def test_predictions_have_every_key_the_viewer_reads():
+    """The Predictions panel reads `p.<key>` off each prediction, `cal.<key>` off
+    each context's calibration and `b.<key>` off each confidence bucket. Three
+    objects, three bindings: a rename on any of them blanks part of the panel."""
+    from hipercampo.cycle.memory import Hipercampo
+    _DB.parent.mkdir(parents=True, exist_ok=True)
+    hc = Hipercampo(str(_DB), namespace="default")
+    try:
+        pid = hc.predict("the viewer will show this prediction", because="seeded",
+                         confidence=0.8)["id"]
+        hc.outcome(pid, "partly", "only half of it")
+        hc.predict("an open one stays open in the panel", confidence=0.6)
+    finally:
+        hc.close()
+    out = _cli("predictions", "--json", "--all-namespaces")
+    preds, cals = out["predictions"], out["calibration"]
+    assert preds and cals, "nothing to bind against: the check would be vacuous"
+    cal = next(iter(cals.values()))
+    assert cal.get("by_confidence"), "no buckets: the bucket binding goes unchecked"
+    pred_body = _render_body("renderPredictions")
+    cal_body = _render_body("renderCalibration")
+    for var, body, emitted in (("p", pred_body, preds[0]), ("cal", cal_body, cal),
+                               ("b", cal_body, cal["by_confidence"][0])):
+        wanted = set(re.findall(rf"\b{var}\.([a-z_]+)", body))
+        assert wanted, f"no {var}.* reads: the panel moved, update this test"
+        missing = wanted - set(emitted)
+        assert not missing, (
+            f"the viewer reads {var}.* keys `predictions` does not emit: "
+            f"{sorted(missing)}; emitted: {sorted(emitted)}")
+
+
 def test_projects_json_has_every_key_the_viewer_reads():
     """The opt-in banner reads `PROJECT.<key>` off `hipercampo projects --json`.
 

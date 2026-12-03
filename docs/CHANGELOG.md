@@ -74,7 +74,20 @@ All notable changes to this project are documented here. Format loosely based on
   tools are on demand (`hc_tools`), so they add nothing to every request; the MCP
   instructions mention them in one line. The "same idea" threshold (0.60) was
   measured on pairs of real hypotheses: related 0.62-0.76, unrelated 0.51-0.54.
-  Not exported by `hipercampo export` yet.
+- **Predictions travel with `hipercampo export` / `import`.** Without them, a
+  second machine got the prediction's memory ("prediction #3 (open, 70%) ...")
+  with no row behind it, and calibration restarted from zero on each machine.
+  A new `prediction` record, addressed by a hash of the claim and the moment it
+  was made. Merge rule: a measured prediction never goes back to open, however
+  old the log being imported; two different measurements keep the later one and
+  report the overwrite. Its memory is re-linked through the memory's uid, never
+  by id. The local id is kept when free; when taken, the report lists it under
+  `renumbered`, and `hc_outcome` now echoes the claim it resolved, so a number
+  pointing at the wrong prediction shows instead of being scored quietly.
+- **`hipercampo predictions [--json] [--all-namespaces]`** and a **Predictions**
+  tab in the viewer: each prediction with its verdict, reasons and outcome, and
+  per context the calibration — hit rate against stated confidence, a bar per
+  confidence band, the Brier score, how many are open and since when.
 - **Schema v9** adds the `predictions` table. A copy is made first, next to the
   database, as `<db>.bak-v8` (checked on a copy of a real 1,594-memory database).
 - **Recall notices two answers to the same question.** An agent that only calls

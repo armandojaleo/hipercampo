@@ -14,6 +14,7 @@ format is not the database — it is a text log of what the database MEANS.
     {"t": "memory", "uid": "9f2c…", "text": "…", …}
     {"t": "fact",   "uid": "0ab1…", "fields": {…}, …}
     {"t": "link",   "src": "9f2c…", "dst": "4d70…", …}
+    {"t": "prediction", "uid": "51e0…", "claim": "…", "status": "wrong", …}
 
 JSON Lines, because it appends without rewriting and one corrupt line costs one
 record instead of the file.
@@ -41,6 +42,21 @@ number of machines. That forces every rule to be idempotent and commutative:
 
 Together those are a small CRDT, which is what makes "import both files on both
 machines" converge instead of ping-ponging.
+
+PREDICTIONS (the hypothesis log, `cycle/hypotheses.py`) follow the same idea
+with their own rule, because their state only moves one way: open -> measured.
+
+  - a measured prediction never goes back to open. An old log re-imported for
+    years must not undo a result.
+  - two DIFFERENT measurements of the same prediction: the later `resolved_at`
+    wins (ties broken by the verdict, so both machines pick the same one), and
+    the overwrite is reported like any other judgement that stops being true.
+  - the claim, its reasons and the stated confidence never change after the
+    fact: they are what is being scored.
+  - its local id is kept when free. When it is taken, the prediction gets a new
+    one and the report lists it under `renumbered`: the memory text still says
+    the source number, and `hc_outcome` echoes the claim it resolved so a
+    mismatch shows instead of scoring the wrong prediction.
 
 WHAT THIS DOES NOT DO, and it matters:
 
@@ -104,6 +120,12 @@ def memory_uid(namespace: str, kind: str, text: str) -> str:
 
 def fact_uid(namespace: str, fields: Any) -> str:
     return _uid(namespace, _canonical(fields))
+
+
+def prediction_uid(namespace: str, claim: str, created: float) -> str:
+    """A prediction is the claim AND the moment it was made: the same idea
+    predicted again later is a second attempt, scored on its own."""
+    return _uid("prediction", namespace, claim, repr(float(created)))
 
 
 # --- export -----------------------------------------------------------------
@@ -199,6 +221,21 @@ def export_records(db_path: str, namespaces: list[str] | None = None,
                 yield {"t": "link", "namespace": r["namespace"],
                        "src": uid_of[r["src"]], "dst": uid_of[r["dst"]],
                        "weight": r["weight"], "type": r["type"], "status": r["status"]}
+
+        # A database from before schema 9 has no hypothesis log to export.
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
+                      "AND name='predictions'").fetchone():
+            for r in _rows(db, "SELECT * FROM predictions" + where, args):
+                rec = {"t": "prediction",
+                       "uid": prediction_uid(r["namespace"], r["claim"], r["created"]),
+                       "id": r["id"], "namespace": r["namespace"],
+                       "claim": r["claim"], "because": r["because"],
+                       "confidence": r["confidence"], "created": r["created"],
+                       "status": r["status"], "outcome": r["outcome"],
+                       "resolved_at": r["resolved_at"]}
+                if r["memory_id"] in uid_of:
+                    rec["memory_uid"] = uid_of[r["memory_id"]]
+                yield rec
     finally:
         db.close()
 
@@ -217,7 +254,7 @@ def export_to(out_path: str, db_path: str, namespaces: list[str] | None = None,
     deleted has still been written, and on a shared or backed-up machine that
     is the copy that outlives everything.
     """
-    counts: dict[str, int] = {"memory": 0, "fact": 0, "link": 0}
+    counts: dict[str, int] = {"memory": 0, "fact": 0, "link": 0, "prediction": 0}
     header: dict = {}
 
     def _write(f) -> None:
@@ -398,7 +435,32 @@ def _valid(rec: dict) -> bool:
         return (isinstance(rec.get("src"), str) and isinstance(rec.get("dst"), str)
                 and _numbers_ok(rec, ("weight",))
                 and all(isinstance(rec.get(f, ""), str) for f in ("type", "status")))
+    if t == "prediction":
+        claim, created, conf = rec.get("claim"), rec.get("created"), rec.get("confidence")
+        if not isinstance(claim, str) or not claim or not isinstance(rec.get("uid"), str):
+            return False
+        if rec.get("status") not in _PREDICTION_STATES:
+            return False
+        if not _numbers_ok(rec, ("confidence", "created", "resolved_at", "id")):
+            return False
+        if created is None or conf is None or not 0.0 <= conf <= 1.0:
+            return False
+        if rec.get("id") is not None and not isinstance(rec["id"], int):
+            return False
+        if not all(isinstance(rec.get(f) or "", str)
+                   for f in ("because", "outcome", "memory_uid")):
+            return False
+        return prediction_uid(ns, claim, created) == rec["uid"]
     return True
+
+
+_PREDICTION_STATES = ("open", "right", "partly", "wrong")
+
+
+def _verdict_key(r) -> tuple:
+    """Order between two measurements of one prediction. Total and the same on
+    every machine, so two imports in opposite orders settle on the same row."""
+    return (r["resolved_at"] or 0.0, r["status"], r["outcome"] or "")
 
 
 def import_from(src: str, db_path: str, namespace: str | None = None,
@@ -426,6 +488,7 @@ def import_from(src: str, db_path: str, namespace: str | None = None,
         "memories": {"new": 0, "merged": 0, "unchanged": 0},
         "facts": {"new": 0, "unchanged": 0},
         "links": {"new": 0, "existing": 0, "dangling": 0},
+        "predictions": {"new": 0, "resolved": 0, "unchanged": 0, "renumbered": {}},
         "overwrites": [], "skipped_namespaces": {}, "invalid": 0,
     }
 
@@ -433,7 +496,8 @@ def import_from(src: str, db_path: str, namespace: str | None = None,
     for rec in records:
         ns = rec.get("namespace", "default")
         if all_namespaces or ns == target:
-            if rec["t"] in ("memory", "fact", "link") and not _valid(rec):
+            if (rec["t"] in ("memory", "fact", "link", "prediction")
+                    and not _valid(rec)):
                 report["invalid"] += 1
                 continue
             wanted.append(rec)
@@ -551,6 +615,9 @@ def import_from(src: str, db_path: str, namespace: str | None = None,
                  rec.get("type", "lexical"), rec.get("status", "confirmed"),
                  time.time()))
 
+        _import_predictions(db, [r for r in wanted if r["t"] == "prediction"],
+                            resolved, home, report, dry_run)
+
         if dry_run:
             db.rollback()
         else:
@@ -565,6 +632,64 @@ def import_from(src: str, db_path: str, namespace: str | None = None,
     if report["links"]["new"] or report["memories"]["new"]:
         report["next"] = "run `hipercampo reindex` to reweave the neighbour graph"
     return report
+
+
+def _import_predictions(db: sqlite3.Connection, pending: list[dict],
+                        resolved: dict[str, int], home: dict[str, str],
+                        report: dict, dry_run: bool) -> None:
+    """Lands the hypothesis log after the memories, so each prediction can be
+    pointed at ITS memory through the memory's uid. See the module docstring
+    for the rules."""
+    counts = report["predictions"]
+    local = {prediction_uid(r["namespace"], r["claim"], r["created"]): r
+             for r in db.execute("SELECT * FROM predictions")}
+    taken = {r["id"] for r in local.values()}
+
+    def memory_of(rec) -> int | None:
+        uid = rec.get("memory_uid")
+        if uid and home.get(uid) == rec["namespace"]:
+            return resolved.get(uid)
+        return None
+
+    for rec in pending:
+        mine = local.get(rec["uid"])
+        if mine is None:
+            counts["new"] += 1
+            want = rec.get("id")
+            pid = want if want is not None and want not in taken else None
+            if want is not None and pid is None:
+                pid = max(taken | {0}) + 1
+                counts["renumbered"][str(want)] = pid
+            if pid is None:
+                pid = max(taken | {0}) + 1
+            taken.add(pid)
+            if not dry_run:
+                db.execute(
+                    "INSERT INTO predictions(id, namespace, created, claim, because, "
+                    "confidence, status, outcome, resolved_at, memory_id) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    (pid, rec["namespace"], rec["created"], rec["claim"],
+                     rec.get("because") or "", rec["confidence"], rec["status"],
+                     rec.get("outcome"), rec.get("resolved_at"), memory_of(rec)))
+            continue
+        if rec["status"] == "open" or (
+                mine["status"] != "open" and _verdict_key(rec) <= _verdict_key(mine)):
+            counts["unchanged"] += 1
+            continue
+        if mine["status"] != "open" and (rec["status"], rec.get("outcome")) != (
+                mine["status"], mine["outcome"]):
+            report["overwrites"].append(
+                {"namespace": rec["namespace"], "text": rec["claim"][:70],
+                 "field": "prediction",
+                 "local": f"{mine['status']}: {mine['outcome'] or ''}"[:120],
+                 "incoming": f"{rec['status']}: {rec.get('outcome') or ''}"[:120]})
+        counts["resolved"] += 1
+        if not dry_run:
+            db.execute(
+                "UPDATE predictions SET status=?, outcome=?, resolved_at=?, "
+                "memory_id=COALESCE(?, memory_id) WHERE id=?",
+                (rec["status"], rec.get("outcome"), rec.get("resolved_at"),
+                 memory_of(rec), mine["id"]))
 
 
 def _encode_blob(text: str) -> bytes:

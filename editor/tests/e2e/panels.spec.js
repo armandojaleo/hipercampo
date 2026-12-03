@@ -127,6 +127,42 @@ test("the facts panel renders the role triple and marks closed facts",
     expect(errors).toEqual([]);
   });
 
+test("the predictions panel shows each verdict and the calibration against stated confidence",
+  async ({ page }) => {
+    // The point of the panel is the GAP between what was stated and what happened:
+    // 80% stated, 0% right must read as overconfident, and a failed prediction must
+    // not look like an open one.
+    const errors = await openViewer(page, { view: "predictions" });
+    await send(page, {
+      type: "predictions",
+      data: {
+        count: 2, namespace: "*",
+        predictions: [
+          { id: 2, context: "test", claim: "forgetting halves the tokens", because: "",
+            confidence: 0.6, status: "open", outcome: null, created: 0, resolved_at: null },
+          { id: 1, context: "test", claim: "a synonym lexicon helps recall",
+            because: "covers more words", confidence: 0.8, status: "wrong",
+            outcome: "sank the bench 0.742 -> 0.472", created: 0, resolved_at: 0 },
+        ],
+        calibration: { test: { resolved: 1, open: 1, hit_rate: 0, mean_confidence: 0.8,
+          overconfidence: 0.8, brier: 0.64, oldest_open_days: 3,
+          by_confidence: [{ range: "70%-90%", n: 1, hit_rate: 0 }] } },
+      },
+    });
+    const cards = page.locator("#view-predictions .pred");
+    await expect(cards).toHaveCount(2);
+    await expect(cards.nth(0)).toHaveClass(/pred-open/);
+    await expect(cards.nth(1)).toHaveClass(/pred-wrong/);
+    await expect(cards.nth(1)).toContainText("sank the bench");
+    await expect(cards.nth(1)).toContainText("covers more words");
+    const cal = page.locator("#view-predictions .pred-cal");
+    await expect(cal).toContainText("80%");
+    await expect(cal).toContainText("overconfident");
+    await expect(cal).toContainText("70%-90%");
+    await expect(cal).toContainText("0.640");
+    expect(errors).toEqual([]);
+  });
+
 test("an idea card flattens a multi-line consolidated memory instead of cutting it mid-sentence",
   async ({ page }) => {
     // The bug (reported by a human as "I visited Ideas but I don't get them"): a

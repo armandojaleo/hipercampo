@@ -752,6 +752,51 @@ def cmd_facts(args) -> int:
     return 0
 
 
+def cmd_predictions(args) -> int:
+    """The hypothesis log (hc_predict / hc_outcome): what was expected before
+    each experiment, what happened, and how well the stated confidence matched.
+    With --all-namespaces, every context, each one tagged and scored apart: a
+    project's calibration says nothing about another's."""
+    import json as _json
+    from .cycle.hypotheses import calibration
+
+    def _of(ns):
+        with _store(ns) as s:
+            rows = [{"id": r["id"], "context": ns, "claim": r["claim"],
+                     "because": r["because"], "confidence": r["confidence"],
+                     "status": r["status"], "outcome": r["outcome"],
+                     "created": r["created"], "resolved_at": r["resolved_at"]}
+                    for r in s.db.execute(
+                        "SELECT * FROM predictions WHERE namespace=? ORDER BY id DESC",
+                        (ns,))]
+            return rows, (calibration(s) if rows else None)
+
+    nss = _contexts() if getattr(args, "all_namespaces", False) else [_ns(args)]
+    preds, cal = [], {}
+    for ns in nss:
+        rows, c = _of(ns)
+        preds += rows
+        if c:
+            cal[ns] = c
+    if getattr(args, "json", False):
+        print(_json.dumps({"count": len(preds),
+                           "namespace": "*" if getattr(args, "all_namespaces", False)
+                           else nss[0],
+                           "predictions": preds, "calibration": cal},
+                          ensure_ascii=False, default=str))
+        return 0
+    if not preds:
+        print("No predictions in this context (hc_predict before an experiment).")
+        return 0
+    for ns, c in cal.items():
+        print(f"[{ns}] {c['summary']}")
+    for r in preds:
+        conf = f"{r['confidence']:.0%}"
+        tail = f" -> {r['outcome']}" if r["outcome"] else ""
+        print(f"#{r['id']} {r['status'].upper():7} {conf:>4}  {r['claim']}{tail}")
+    return 0
+
+
 def cmd_reindex(args) -> int:
     """Weaves the neighbor graph (denser map + better recall). With
     --all-namespaces weaves EACH context on its own, without crossing them
@@ -1181,6 +1226,7 @@ def _hostname() -> str:
 _COMMANDS = {
     "doctor": cmd_doctor, "hook": cmd_hook, "identity": cmd_identity,
     "servers": cmd_servers, "restart": cmd_restart, "facts": cmd_facts,
+    "predictions": cmd_predictions,
     "reindex": cmd_reindex, "budget": cmd_budget, "reclassify": cmd_reclassify,
     "relink": cmd_relink,
     "dream": cmd_dream, "list": cmd_list, "graph": cmd_graph, "status": cmd_status,
@@ -1259,6 +1305,12 @@ def main(argv=None) -> int:
     ft.add_argument("--namespace", help="context (defaults to the environment's)")
     ft.add_argument("--all-namespaces", action="store_true",
                     help="facts from ALL contexts (tagged)")
+    pr = sub.add_parser("predictions",
+                        help="the hypothesis log: predictions, outcomes, calibration")
+    pr.add_argument("--json", action="store_true", help="JSON output (for the viewer)")
+    pr.add_argument("--namespace", help="context (defaults to the environment's)")
+    pr.add_argument("--all-namespaces", action="store_true",
+                    help="predictions of ALL contexts (tagged, scored apart)")
     ri = sub.add_parser("reindex", help="weave the neighbor graph (denser map, better recall)")
     ri.add_argument("--neighbors", type=int, default=12, help="neighbors per memory")
     ri.add_argument("--namespace", help="context (defaults to the environment's)")

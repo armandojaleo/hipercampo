@@ -57,9 +57,17 @@ const hostile = (s) => ({
   facts: { count: 1, namespace: s, facts: [{ id: 1,
     fields: { subject: s, predicate: s, object: s, time: s, source: s },
     current: false, context: null }] },
+  // `status` is hostile too: the viewer must map an unknown verdict to "open",
+  // never paste it into a class name or look it up on a dictionary's prototype.
+  predictions: { count: 1, namespace: s, predictions: [{ id: 1, context: null,
+    claim: s, because: s, confidence: 0.8, status: s, outcome: s,
+    created: 0, resolved_at: 0 }],
+    calibration: { [s]: { resolved: 1, open: 1, hit_rate: 0, mean_confidence: 0.8,
+      brier: 0.64, oldest_open_days: 2, summary: s,
+      by_confidence: [{ range: s, n: 1, hit_rate: 0 }] } } },
 });
 
-const PANELS = ["status", "tokens", "log", "ideas", "facts"];
+const PANELS = ["status", "tokens", "log", "ideas", "facts", "predictions"];
 
 for (const panel of PANELS) {
   test(`${panel}: markup in any field stays text`, async ({ page }) => {
@@ -95,7 +103,7 @@ test("a host error message is shown as text", async ({ page }) => {
 });
 
 // --- fidelity: escaped once, exactly -------------------------------------------
-for (const panel of ["log", "ideas", "facts"]) {
+for (const panel of ["log", "ideas", "facts", "predictions"]) {
   test(`${panel}: text with & < > and quotes reads as written, not double-escaped`,
     async ({ page }) => {
       const errors = await openViewer(page, { view: panel });
@@ -129,6 +137,8 @@ const MALFORMED = {
   log: [{}, { entries: null }, { entries: [] }],
   ideas: [{}, { bridges: null }, { bridges: [{}] }],
   facts: [{}, { facts: null }, { facts: [] }],
+  predictions: [{}, { predictions: null, calibration: null }, { predictions: [] },
+                { predictions: [{}], calibration: { x: null, y: { by_confidence: null } } }],
 };
 
 for (const panel of PANELS) {

@@ -221,6 +221,12 @@ async function fetchFacts(): Promise<any> {
   return JSON.parse(out);
 }
 
+// The hypothesis log: predictions, their outcomes and the calibration of each context.
+async function fetchPredictions(): Promise<any> {
+  const out = await run(["predictions", "--json", "--all-namespaces"]);
+  return JSON.parse(out);
+}
+
 async function chooseDatabase(): Promise<boolean> {
   const text = hostMessages(vscode.env.language);
   const picked = await vscode.window.showOpenDialog({
@@ -527,6 +533,8 @@ class Controller {
         this.post({ type: "ideas", data: await fetchIdeas() });
       } else if (msg.type === "facts-request") {
         this.post({ type: "facts", data: await fetchFacts() });
+      } else if (msg.type === "predictions-request") {
+        this.post({ type: "predictions", data: await fetchPredictions() });
       } else if (msg.type === "setPaused") {
         const path = projectPath();
         const cmd = msg.value ? "pause" : "resume";

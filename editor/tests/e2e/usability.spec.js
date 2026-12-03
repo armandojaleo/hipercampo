@@ -13,7 +13,8 @@
 const { test, expect, openViewer, send } = require("./fixture");
 
 const SIDEBAR = { width: 300, height: 760 };
-const VIEWS = ["list", "graph", "timeline", "axes", "ideas", "facts", "tokens", "log", "status"];
+const VIEWS = ["list", "graph", "timeline", "axes", "ideas", "facts", "predictions", "tokens",
+  "log", "status"];
 
 test("at side-bar width every view is reachable: a visible tab or an item under More",
   async ({ page }) => {

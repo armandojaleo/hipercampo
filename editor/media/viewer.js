@@ -27,11 +27,21 @@
         + "desactivar cualquier proyecto pasa al modo opt-in: desde entonces, el proyecto "
         + "que no esté en la lista queda apagado.",
       tabs: { list: "Lista", graph: "Mapa", timeline: "Tiempo", axes: "Ejes",
-        ideas: "Ideas", facts: "Hechos", tokens: "Tokens", log: "Registro", status: "Estado" },
+        ideas: "Ideas", facts: "Hechos", predictions: "Predicciones", tokens: "Tokens",
+        log: "Registro", status: "Estado" },
       factsCargando: "Leyendo los hechos…",
       factsVacio: "Sin hechos estructurados. Se crean con hc_remember_fact (SUJETO⊗PREDICADO⊗OBJETO): el diferenciador VSA, consultable por rol.",
       factsIntro: "Hechos estructurados por ROL (sujeto·predicado·objeto·tiempo·fuente), con validez temporal: un hecho nuevo cierra la verdad anterior sin borrarla.",
       factsCerrado: "cerrado",
+      predCargando: "Leyendo las predicciones…",
+      predVacio: "Sin predicciones todavía. Antes de un experimento, hc_predict lo que esperas (y por qué, y con qué confianza); al medir, hc_outcome. Con el tiempo esto dice cuánto aciertas y para cuándo una idea ya se probó.",
+      predIntro: "Lo que se esperaba ANTES de cada experimento y lo que pasó. La calibración compara la confianza declarada con los aciertos: si dices 80% y aciertas la mitad, tu intuición va sobrada.",
+      predEstado: { open: "abierta", right: "acertada", partly: "a medias", wrong: "fallida" },
+      predResumen: (n, hit, conf) => `${n} medida${n === 1 ? "" : "s"}: aciertos ${hit} con una confianza media de ${conf}`,
+      predSesgo: { over: "sobreconfiada", under: "infraconfiada", ok: "bien calibrada" },
+      predAbiertas: (n, dias) => `${n} abierta${n === 1 ? "" : "s"}` + (dias != null ? ` · la más antigua hace ${dias} d` : ""),
+      predTramo: "confianza", predBrier: "Brier (0 es perfecto, 0,25 es tirar una moneda)",
+      predPorque: "porque", predPaso: "resultado",
       vacio: "Nada que mostrar.",
       vacioHint: "Prueba a limpiar el buscador o activa «todos los contextos».",
       guion: "—", hoy: "hoy", dias: (n) => `hace ${n} d`, mes: (n) => `hace ${n} mes`,
@@ -167,11 +177,21 @@
         + "disabling any project switches to opt-in: from then on, a project that is not "
         + "on the list is off.",
       tabs: { list: "List", graph: "Map", timeline: "Timeline", axes: "Axes",
-        ideas: "Ideas", facts: "Facts", tokens: "Tokens", log: "Log", status: "Status" },
+        ideas: "Ideas", facts: "Facts", predictions: "Predictions", tokens: "Tokens",
+        log: "Log", status: "Status" },
       factsCargando: "Reading facts…",
       factsVacio: "No structured facts yet. Created with hc_remember_fact (SUBJECT⊗PREDICATE⊗OBJECT): the VSA differentiator, queryable by role.",
       factsIntro: "Facts structured by ROLE (subject·predicate·object·time·source), with temporal validity: a new fact closes the previous truth without deleting it.",
       factsCerrado: "closed",
+      predCargando: "Reading predictions…",
+      predVacio: "No predictions yet. Before an experiment, hc_predict what you expect (and why, and how sure); once measured, hc_outcome. Over time this says how often you are right, and stops an idea that was already tried.",
+      predIntro: "What was expected BEFORE each experiment, and what happened. Calibration compares the stated confidence with the hits: say 80% and be right half the time, and intuition is running hot.",
+      predEstado: { open: "open", right: "right", partly: "partly", wrong: "wrong" },
+      predResumen: (n, hit, conf) => `${n} measured: right ${hit} at a mean stated confidence of ${conf}`,
+      predSesgo: { over: "overconfident", under: "underconfident", ok: "well calibrated" },
+      predAbiertas: (n, days) => `${n} open` + (days != null ? ` · oldest ${days} d ago` : ""),
+      predTramo: "confidence", predBrier: "Brier (0 is perfect, 0.25 is a coin toss)",
+      predPorque: "because", predPaso: "outcome",
       vacio: "Nothing to show.",
       vacioHint: "Try clearing the search or turn on “all contexts”.",
       guion: "—", hoy: "today", dias: (n) => `${n}d ago`, mes: (n) => `${n}mo ago`,
@@ -624,12 +644,13 @@
   // Facts and Ideas arrive from every context (--all-namespaces) and follow the same
   // context filter as the list: kept here and re-rendered whenever ACTIVE changes.
   // They used to show every context's even after the list opened on this project.
-  let FACTS_DATA = null, IDEAS_DATA = null;
+  let FACTS_DATA = null, IDEAS_DATA = null, PRED_DATA = null;
   const inScope = (ctx) => !ACTIVE || !ctx || ACTIVE.has(ctx);
 
   function repaint() {
     if (FACTS_DATA) renderFacts(FACTS_DATA);
     if (IDEAS_DATA) renderIdeas(IDEAS_DATA);
+    if (PRED_DATA) renderPredictions(PRED_DATA);
     if (REQUEST_VIEW[VIEW]) return;   // Status/tokens/log are not rendered from here.
     let items = visibleMemories();
     if (VIEW === "list") items = listMemories(items);
@@ -1471,6 +1492,62 @@
   }
 
   // ==========================================================================
+  // PREDICTIONS (the hypothesis log: expected before, measured after, scored)
+  // ==========================================================================
+  const pct = (x) => (Number.isFinite(+x) ? Math.round(+x * 100) + "%" : L.guion);
+  function renderCalibration(ns, cal, showCtx) {
+    const ctx = showCtx ? ` <span class="fact-ctx" style="color:${nsColor(ns)}">${esc(ns)}</span>` : "";
+    const rows = [];
+    if (cal.resolved) {
+      const gap = (+cal.mean_confidence || 0) - (+cal.hit_rate || 0);
+      const sesgo = gap > 0.1 ? "over" : gap < -0.1 ? "under" : "ok";
+      rows.push(`<div class="pred-sum pred-${sesgo}">${esc(L.predResumen(+cal.resolved || 0,
+        pct(cal.hit_rate), pct(cal.mean_confidence)))} <b>(${L.predSesgo[sesgo]})</b></div>`);
+      // Stated confidence against the hit rate, bucket by bucket: the gap between
+      // the two bars is the miscalibration, which is the thing to read here.
+      for (const b of Array.isArray(cal.by_confidence) ? cal.by_confidence : []) {
+        const hit = Math.max(0, Math.min(1, +b.hit_rate || 0));
+        rows.push(`<div class="pred-bucket"><span class="slabel">${L.predTramo} ${esc(b.range)}</span>`
+          + `<span class="pred-bar" title="${pct(hit)} · n=${+b.n || 0}"><span style="width:${(hit * 100).toFixed(0)}%"></span></span>`
+          + `<span class="sval">${pct(hit)} <small>n=${+b.n || 0}</small></span></div>`);
+      }
+      rows.push(`<div class="pred-brier"><small>${L.predBrier}: ${(+cal.brier || 0).toFixed(3)}</small></div>`);
+    }
+    if (cal.open) {
+      const dias = Number.isFinite(+cal.oldest_open_days) ? Math.round(+cal.oldest_open_days) : null;
+      rows.push(`<div class="pred-brier"><small>${esc(L.predAbiertas(+cal.open, dias))}</small></div>`);
+    }
+    return `<div class="scard pred-cal"><h3>${L.tabs.predictions}${ctx}</h3>${rows.join("")}</div>`;
+  }
+  function renderPredictions(d) {
+    const c = $("view-predictions");
+    if (!d) { c.innerHTML = `<p class="hint">${L.predCargando}</p>`; return; }
+    PRED_DATA = d;
+    const ps = (Array.isArray(d.predictions) ? d.predictions : [])
+      .filter((p) => p && typeof p === "object" && inScope(p.context));
+    if (!ps.length) { c.innerHTML = `<p class="hint">${L.predVacio}</p>`; return; }
+    const cals = Object.entries(d.calibration && typeof d.calibration === "object" ? d.calibration : {})
+      .filter(([ns, cal]) => cal && typeof cal === "object" && inScope(ns));
+    const estados = Object.keys(L.predEstado);
+    c.innerHTML = `<p class="intro">${L.predIntro}</p>`
+      + cals.map(([ns, cal]) => renderCalibration(ns, cal, cals.length > 1)).join("")
+      + ps.map((p) => {
+        // Own keys only, so a hostile status cannot pick up an inherited name.
+        const st = estados.includes(p.status) ? p.status : "open";
+        const ctx = p.context ? `<span class="fact-ctx" style="color:${nsColor(p.context)}">${esc(p.context)}</span>` : "";
+        const when = st === "open" ? fecha(p.created) : fecha(p.resolved_at);
+        return `<div class="pred pred-${st}">`
+          + `<div class="fact-head"><span class="id">#${+p.id || 0}</span>${ctx}`
+          + `<span class="pred-st">${L.predEstado[st]}</span>`
+          + `<span>${pct(p.confidence)}</span><span>${esc(when)}</span></div>`
+          + `<div class="pred-claim">${esc(p.claim || "")}</div>`
+          + (p.because ? `<div class="fact-extra"><small>${L.predPorque}: ${esc(p.because)}</small></div>` : "")
+          + (p.outcome ? `<div class="pred-out"><small>${L.predPaso}: ${esc(p.outcome)}</small></div>` : "")
+          + `</div>`;
+      }).join("");
+  }
+
+  // ==========================================================================
   // Tabs, search, and messages.
   // ==========================================================================
   const REQUEST_VIEW = {
@@ -1479,9 +1556,10 @@
     log: () => vscode.postMessage({ type: "log-request" }),
     ideas: () => vscode.postMessage({ type: "ideas-request" }),
     facts: () => vscode.postMessage({ type: "facts-request" }),
+    predictions: () => vscode.postMessage({ type: "predictions-request" }),
   };
   const EMPTY_PLACEHOLDER = { status: renderStatus, tokens: renderTokens, log: renderLog,
-    ideas: renderIdeas, facts: renderFacts };
+    ideas: renderIdeas, facts: renderFacts, predictions: renderPredictions };
 
   function activateView(v) {
     VIEW = v;
@@ -1662,6 +1740,8 @@
       renderLog(msg.data);
     } else if (msg.type === "facts") {
       renderFacts(msg.data);
+    } else if (msg.type === "predictions") {
+      renderPredictions(msg.data);
     } else if (msg.type === "ideas") {
       renderIdeas(msg.data);
     } else if (msg.type === "activity") {
