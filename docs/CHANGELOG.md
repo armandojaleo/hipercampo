@@ -5,7 +5,35 @@ All notable changes to this project are documented here. Format loosely based on
 
 ## [Unreleased]
 
-### Changed — viewer (extension v0.9.26): screenshots that show what it is
+## [0.1.0b20] — 2026-12-03
+
+**In short:** memory that learns from its own track record, not only from what it
+was told. **Reflexes**: a lesson warns *before* the action that taught it
+(`hc_reflex` + a PreToolUse hook), accepted only if its trigger is seen matching
+the failure and stays quiet on ordinary work. **A hypothesis log**: `hc_predict`
+before an experiment, `hc_outcome` after, calibration against the stated
+confidence, and a warning when an idea already failed; predictions travel with
+export/import and have a viewer tab. **Recall flags the older of two answers to
+the same question**, **consolidation only folds restatements** (grouping by shape
+had halved current-fact accuracy), and two write-veto bugs that dropped new facts
+are fixed. On `scripts/aging.py`'s simulated year, an agent that only ever calls
+`remember` answers current facts right 0.61 of the time (0.40 before), BM25 0.26.
+
+**Upgrading:**
+1. `pip install -U --pre hipercampo`, then restart the MCP servers (the viewer's
+   ↻ button, or `hipercampo restart`): a running server keeps serving old code.
+2. The schema moves to v10 on first open (tables `predictions`, `reflexes`,
+   `reflex_fires`). A copy is made first, next to the database, as `<db>.bak-vN`.
+3. For reflexes, run `hipercampo hook-install --global` once: it adds the
+   PreToolUse hook and leaves everything else in settings.json alone.
+4. Viewer **v0.9.26** updates itself from the Marketplace; the `.vsix` is also
+   attached to its GitHub release (`viewer-v0.9.26`).
+
+### Changed — viewer (extension v0.9.26): a Predictions tab, and screenshots that show what it is
+- **A Predictions tab.** Each prediction with its verdict, its reasons and what
+  happened, and per context the calibration: hit rate against stated confidence,
+  one bar per confidence band, the Brier score, how many are open and since when.
+  Fed by `hipercampo predictions --json`, with a contract test on the keys it reads.
 - **New README screenshots, in English and in Spanish.** The previous ones led with a
   sample memory reading "The payment API key starts with demo_9f" — a stored secret as
   the showcase of a memory that redacts secrets — and were a 1200px page with half the

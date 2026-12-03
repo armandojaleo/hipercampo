@@ -28,12 +28,14 @@ que imita al hipocampo, con cuatro ideas integradas en un ciclo:
 > red neuronal ni GPU). El codificador base es **léxico**; para sinónimos hay un
 > hook semántico opcional (más abajo). Todo es sustituible sin tocar el resto.
 
-> **Novedades en 0.1.0b19** — versión de seguridad y corrección: el texto de una
-> memoria ya no puede hacerse pasar por instrucciones, los contextos enlazados no
-> se escriben nunca, "no grabar" cubre todas las escrituras, y el resto de 32
-> commits de arreglo, cada arreglo de código con un test visto en rojo antes. **Visor v0.9.25** en el Marketplace
-> de VS Code: usable en la barra lateral y con temas claros. Tras actualizar,
-> reinicia los servidores MCP (`hipercampo restart`) — detalles en el [CHANGELOG](CHANGELOG.md).
+> **Novedades en 0.1.0b20** — una memoria que aprende de su propio historial:
+> **reflejos** (una lección avisa antes de la acción que la enseñó), un **registro de
+> hipótesis** (predecir, medir, llevar la cuenta y enterarse de cuándo una idea ya
+> falló), un recall que marca la más antigua de dos respuestas a la misma pregunta,
+> y una consolidación que solo junta lo que se dijo dos veces. **Visor v0.9.26**: una
+> pestaña de Predicciones. Tras actualizar, reinicia los servidores MCP (`hipercampo
+> restart`) y ejecuta una vez `hipercampo hook-install --global` — detalles en el
+> [CHANGELOG](CHANGELOG.md).
 
 ---
 

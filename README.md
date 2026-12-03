@@ -30,11 +30,12 @@ modeled on the hippocampus, with four ideas integrated into a cycle:
 > net, no GPU). The base encoder is **lexical**; for synonyms there's an optional
 > semantic hook (below). Everything is swappable without touching the rest.
 
-> **New in 0.1.0b19** — a security and correctness release: memory text can no
-> longer pose as instructions, linked contexts are never written to, "do not
-> record" covers every write, and the rest of 32 fix commits, every code fix with a test seen failing
-> first. **Viewer v0.9.25** on the VS Code Marketplace: usable in the side bar and
-> on light themes. After upgrading, restart the MCP servers (`hipercampo restart`)
+> **New in 0.1.0b20** — memory that learns from its own track record: **reflexes**
+> (a lesson warns before the action that taught it), a **hypothesis log** (predict,
+> measure, keep score, be told when an idea already failed), recall that flags the
+> older of two answers to the same question, and consolidation that only folds
+> restatements. **Viewer v0.9.26**: a Predictions tab. After upgrading, restart the
+> MCP servers (`hipercampo restart`) and run `hipercampo hook-install --global` once
 > — details in the [CHANGELOG](docs/CHANGELOG.md).
 
 ---
