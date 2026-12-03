@@ -60,14 +60,21 @@ def _surprise_ablation() -> dict:
         hc = Hipercampo(":memory:", namespace=name)
         if disabled:
             hc.surprise.predictable = lambda _score: False
-        results = [hc.remember(text, 0.5) for text in filler(100)]
+        # Routine is written as the writer would mark it: minor (0.2). The veto
+        # only filters that; it must never drop a fact marked as mattering.
+        results = [hc.remember(text, 0.2) for text in filler(100)]
         rare = hc.remember(anomaly, 0.8)
+        important = [hc.remember(f"decision {i}: {text}", 0.7)
+                     for i, text in enumerate(filler(40))]
         variants[name] = {
             "routine_stored": sum(bool(result.get("stored")) for result in results),
+            # This compared against "predecible" while the engine says
+            # "predictable": it read 0 on every run, a check that could not fail.
             "predictable_rejected": sum(
-                result.get("reason") == "predecible" for result in results
+                result.get("reason") == "predictable" for result in results
             ),
             "rare_stored": bool(rare.get("stored")),
+            "important_dropped": sum(not r.get("stored") for r in important),
         }
         hc.close()
     return variants
@@ -138,6 +145,11 @@ def evaluate(report: dict) -> list[str]:
         failures.append("surprise no reduce la corriente predecible")
     if not surprise["full"]["rare_stored"]:
         failures.append("surprise lost the rare anomaly")
+    if surprise["full"]["predictable_rejected"] == 0:
+        failures.append("surprise rejected nothing as predictable: the filter is idle")
+    if surprise["full"]["important_dropped"]:
+        failures.append(f"surprise dropped {surprise['full']['important_dropped']} "
+                        "facts marked important")
     confidence = report["confidence"]
     if confidence["full"]["global"] < confidence["without_confidence"]["global"] + 0.01:
         failures.append("confidence no aporta al menos 0.01 MRR")
@@ -166,6 +178,7 @@ def print_report(report: dict) -> None:
           f"{surprise['without_surprise']['routine_stored']}→"
           f"{surprise['full']['routine_stored']} · "
           f"rechazados={surprise['full']['predictable_rejected']} · "
+          f"important dropped={surprise['full']['important_dropped']} · "
           f"anomaly={'yes' if surprise['full']['rare_stored'] else 'NO'}")
     for key, label in (("confidence", "confidence"), ("propagation", "propagation")):
         rows = report[key]

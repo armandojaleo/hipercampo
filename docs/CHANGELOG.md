@@ -16,6 +16,20 @@ All notable changes to this project are documented here. Format loosely based on
   not. Found by an external review (ChatGPT) and confirmed by measurement; the two
   regression tests were seen failing first. Recall, abstention and ablation metrics
   are identical before and after.
+- **The surprise veto dropped new facts that happened to follow a familiar template.**
+  "Predictable" is a percentile of recent surprise, so it rejected a fixed share of
+  writes whatever they said: 41 of 80 distinct facts written at importance 0.7, and
+  first-time facts such as "iris se despliega con nomad" (novelty 0.21) on a
+  simulated 12-month project. Known words in a known template are not a known fact.
+  Every write is an explicit decision (the model's tool call or a person at the CLI),
+  so the surprise filter now applies only below importance 0.5
+  (`PREDICTABLE_VETO_BELOW`), where it keeps filtering routine: 54 of 100 routine
+  items rejected, 0 of 40 important ones (17 before).
+- **`scripts/ablations.py` checked a rejection count that could not fail.** It
+  matched `reason == "predecible"` while the engine says `"predictable"`, so it read
+  0 on every run. It now counts the real reason, fails if the filter rejects
+  nothing, and fails if it drops any fact marked important (seen failing on the
+  old engine).
 
 ## [0.1.0b19] — 2026-12-02
 

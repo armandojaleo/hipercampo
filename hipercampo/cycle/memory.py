@@ -37,7 +37,7 @@ from ..core.vsa import bundle, similarity_batch, similarity_pairs
 from .resilience import resilient
 from .tuning import (
     ATOMIZE_ON_REMEMBER, ATOMIZE_MIN_LEN, ATOMIZE_MIN_ATOMS,
-    NOVELTY_WRITE_THRESHOLD, SUPERSEDE_HINT_SIMILARITY, SUPERSEDED_RECALL_PENALTY,
+    NOVELTY_WRITE_THRESHOLD, PREDICTABLE_VETO_BELOW, SUPERSEDE_HINT_SIMILARITY, SUPERSEDED_RECALL_PENALTY,
     MIN_RECALL_SCORE, ANSWER_MIN_SCORE, RECALL_Z, ANSWER_MIN_SCORE_SEM, RECALL_Z_SEM,
     NOISE_MIN_N, GATE_ENABLED, REINFORCE_MIN_SCORE, UPDATE_MIN_SIMILARITY,
     LINK_SIMILARITY, ENTITY_LINK_WEIGHT, ENTITY_MAX_DF, RELINK_MIN_MEMORIES,
@@ -427,7 +427,14 @@ class Hipercampo:
         # them later, while a dropped write is lost for good.
         redundant = (best_id is not None and novelty < NOVELTY_WRITE_THRESHOLD
                      and words(text) == words(self.store.get(best_id)["text"]))
-        predictable = self.surprise.predictable(surprise)
+        # 'Predictable' is a percentile of recent surprise, so it rejects a fixed
+        # share of writes whatever they say: 41 of 80 distinct facts at importance
+        # 0.7 (measured), and first-time project facts on a 12-month stream. Known
+        # words in a known template are not a known fact. Every write is someone's
+        # explicit decision (the model's tool call, or a person at the CLI), so
+        # statistics may only filter what the writer itself marked as minor.
+        predictable = (importance < PREDICTABLE_VETO_BELOW
+                       and self.surprise.predictable(surprise))
         if redundant or predictable:
             # reinforce ONLY if redundant (real similarity); if it was only
             # predictable, the "best" match might be a weak resemblance we

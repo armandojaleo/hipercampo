@@ -71,6 +71,34 @@ def test_dropping_a_word_is_not_redundant():
     assert r["stored"] is True, r
 
 
+_SERVICES = [f"servicio{c}{d}" for c in "abcdefghij" for d in "pqrstvwxyz"]
+_TOOLS = ["nomad", "kubernetes", "ansible", "systemd", "compose", "flyio"]
+
+
+def _template_facts(n):
+    return [f"{s} se despliega con {_TOOLS[i % len(_TOOLS)]}"
+            for i, s in enumerate(_SERVICES[:n])]
+
+
+def test_predictable_shape_does_not_veto_an_important_new_fact():
+    """The surprise veto is a percentile of recent surprise, so it rejects a
+    fixed share of writes whatever they say. On a 12-month project stream it
+    dropped first-time facts such as 'iris se despliega con nomad' (novelty
+    0.21): known words in a known template are not a known FACT. When the writer
+    marks a fact as mattering, bigram statistics must not overrule it."""
+    hc = fresh()
+    results = [hc.remember(t, 0.7) for t in _template_facts(80)]
+    dropped = [r for r in results if not r["stored"]]
+    assert dropped == [], dropped
+
+
+def test_predictable_routine_is_still_filtered_when_marked_minor():
+    """The filter keeps its job for what the writer itself called minor."""
+    hc = fresh()
+    results = [hc.remember(t, 0.2) for t in _template_facts(80)]
+    assert any(r.get("reason") == "predictable" for r in results)
+
+
 def test_surprise_stores_new_memory():
     hc = fresh()
     hc.remember("el servidor de producción está en Frankfurt", 0.7)

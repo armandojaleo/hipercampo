@@ -23,6 +23,9 @@ ATOMIZE_MIN_LEN = int(os.environ.get("HIPERCAMPO_ATOMIZE_MIN_LEN", "500"))  # ch
 ATOMIZE_MIN_ATOMS = 4    # and at least this many atoms: otherwise fragmenting doesn't pay off
 NOVELTY_WRITE_THRESHOLD = 0.06   # below -> we already have it, don't duplicate
 SURPRISE_WRITE_THRESHOLD = 0.05  # below -> the model already predicted it, trivial
+# The surprise veto only applies below this importance: bigram statistics cannot
+# tell a new fact in a familiar template from routine, the writer can.
+PREDICTABLE_VETO_BELOW = 0.5
 SUPERSEDE_HINT_SIMILARITY = 0.72 # above -> we hint at a possible update
 SUPERSEDED_RECALL_PENALTY = 0.2  # how much a superseded memory is demoted on recall
 # CALIBRATED with scripts/calibrate.py on N=500 (30 positive queries, 30 unrelated).
